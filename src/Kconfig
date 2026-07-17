@@ -1,0 +1,72 @@
+# src/Kconfig
+mainmenu "MyOS Kernel Config"
+
+menu "General Setup"
+
+config WERROR
+        bool "Compile the kernel with warnings as errors"
+        help
+          Say Y here to have the kernel compile with -Werror flag.
+          This will turn warnings into errors during compilation.
+          If in doubt, say N.
+
+endmenu  # General Setup
+
+menu "Video Setup"
+
+config SHOW_CURSOR
+        bool "Show Cursor"
+        default y
+        help
+          Show or hide the VGA text mode cursor.
+          
+          When enabled (Y), a blinking underscore cursor indicates the current
+          text input position. This is the default behavior for interactive
+          systems.
+          
+          When disabled (N), the cursor is hidden. This can be useful for
+          splash screens, non-interactive applications, or reducing visual
+          distractions.
+          
+          The cursor position is always tracked internally, so you can switch
+          it on/off dynamically without losing your place.
+          
+          Most users should say Y here.
+
+endmenu
+
+menu "Device Drivers"
+
+menu "Input device support"
+
+menuconfig KEYBOARD_SUPPORT
+        bool "Keyboard support [EXPERIMENTAL]"
+        default y
+        help
+          Enable PS/2 keyboard input support.
+          This adds keyboard driver, interrupt handling, and input buffer.
+          
+          Say Y here if you want to use keyboard input.
+          If you don't need keyboard, say N to save memory.
+
+if KEYBOARD_SUPPORT
+
+config KEYBOARD_CAPS_LOCK
+        bool "Caps Lock support"
+        default y
+        help
+          Enable Caps Lock key support.
+          When Caps Lock is on, letters will be typed in uppercase.
+
+config KEYBOARD_NUM_LOCK
+        bool "Num Lock support"
+        default n
+        help
+          Enable Num Lock key support.
+
+endif  # KEYBOARD_SUPPORT
+
+endmenu  # Input device support
+
+endmenu  # Device Drivers
+
