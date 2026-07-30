@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
 # Output directory
 OUT=out/
 
@@ -19,16 +20,15 @@ STRIP=$(CROSS_PREFIX)strip
 PYTHON=python
 CPP=cpp
 NASM=nasm
-CFLAGS := -m32 -ffreestanding -I$(OUT) \
+CFLAGS := -m64 -ffreestanding -I$(OUT) \
          -Wall -Wextra \
          -fno-stack-protector -fno-pic -fno-pie \
          -nostdlib -nostdinc
-LDFLAGS := -m elf_i386 \
-          -z max-page-size=0x1000 \
+LDFLAGS := -z max-page-size=0x1000 \
           --no-warn-rwx-segments
 # Source files
 DIRS := src
-KERNEL_OBJS := $(OUT)src/boot.nasm.o $(OUT)src/kernel.o
+KERNEL_OBJS := $(OUT)src/kernel.o $(OUT)src/gop.o $(OUT)src/stdlib.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V
@@ -63,13 +63,17 @@ $(OUT)%.o: %.c $(OUT)autoconf.h
 
 $(OUT)%.nasm.o: %.asm $(OUT)autoconf.h
 	$(call kecho,NASM,$@)
-	$(Q)$(NASM) -f elf32 $< -o $@
+	$(Q)$(NASM) -f elf64 $< -o $@
 
 ################ Kernel build rules
 
-$(OUT)kernel.bin: $(KERNEL_OBJS) src/linker.ld
+$(OUT)kernel.elf: src/linker.ld $(KERNEL_OBJS)
 	$(call kecho,LD,$@)
-	$(Q)$(LD) $(LDFLAGS) -T src/linker.ld -o $(OUT)kernel.bin $(KERNEL_OBJS)
+	$(Q)$(LD) $(LDFLAGS) -o $@ -T $^
+
+$(OUT)kernel.bin: $(OUT)kernel.elf
+	$(call kecho,OBJCOPY,$@)
+	$(Q)$(OBJCOPY) -O binary $< $@
 
 ################ Kconfig rules
 
