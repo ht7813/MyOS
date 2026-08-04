@@ -30,6 +30,9 @@ UefiMain (
   UINTN                   MapKey, DescriptorSize, MapSize;
   UINT32                  DescriptorVersion;
   EFI_MEMORY_DESCRIPTOR   *MemoryMap;
+  EFI_PHYSICAL_ADDRESS    RequestedAddress;
+  UINTN                   Attempt;
+  UINTN                   PageCount;
 
   Print(L"Hello from UEFI Kernel Loader!\n");
 
@@ -83,11 +86,26 @@ UefiMain (
   FreePool(FileInfo);
 
   /* 4. Allocate memory and load the kernel */
-  KernelBuffer = AllocatePages(EFI_SIZE_TO_PAGES(FileSize));
+  PageCount = EFI_SIZE_TO_PAGES(FileSize);
+  RequestedAddress = 0x100000;
+  KernelBuffer = NULL;
+
+  for (Attempt = 0; Attempt < 16; Attempt++) {
+    Status = gBS->AllocatePages(AllocateAddress, EfiLoaderCode, PageCount, &RequestedAddress);
+    if (!EFI_ERROR(Status)) {
+      KernelBuffer = (VOID *)(UINTN)RequestedAddress;
+      break;
+    }
+
+    RequestedAddress += 0x10000;
+  }
+
   if (!KernelBuffer) {
     Print(L"Error: Allocate Memory!\n");
     return EFI_OUT_OF_RESOURCES;
   }
+
+  Print(L"Kernel will be loaded at 0x%llx\n", (unsigned long long)RequestedAddress);
 
   Status = KernelFile->Read(KernelFile, &FileSize, KernelBuffer);
   if (EFI_ERROR(Status)) {
@@ -119,7 +137,7 @@ UefiMain (
   BootInfo.rsdp = 0;  // TODO: 从 UEFI 配置表获取 ACPI RSDP
   BootInfo.firmware_vendor = (unsigned long long)L"EDK II";
   BootInfo.firmware_revision = 0x00010000;
-  BootInfo.cmdline = 0;
+  BootInfo.cmdline = (unsigned long long)L"test";
   BootInfo.boot_device = (unsigned long long)ImageHandle;
 
   /* 6. Prepare to exit Boot Services */

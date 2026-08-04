@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include "printk.h"
+#include "uart/uart.h"
+#include "stdlib.h"
+#include <autoconf.h>
+
+// ============ 配置 ============
+#define PRINTK_BUFFER_SIZE  512
+
+// ============ 全局状态 ============
+static int log_level = LOGLEVEL_INFO;
+static int timestamp_enabled = CONFIG_PRINTK_TIMESTAMP;
+static unsigned long long boot_time_ticks = 0;  // 从启动开始的 tick 数
+
+// ============ 获取时间戳（简单实现） ============
+// 注意：这里用 CPU 的 TSC（时间戳计数器）作为时间源
+// 需要根据你的平台调整
+static unsigned long long get_timestamp_ms(void) {
+    unsigned long long tsc;
+    __asm__ volatile ("rdtsc" : "=A"(tsc));
+    // Guess What's Your cpu's frequency?
+    return tsc / 2000000;  // 2GHz -> 毫秒
+}
+
+// ============ 格式化输出（内部函数） ============
+static void printk_putc(char c) {
+    // 使用你的 uart_putc（内联汇编版本）
+    #if CONFIG_COM1_UART_SUPPORT
+    uart_putc(c);
+    #endif
+}
+
+static void printk_puts(const char *s) {
+    while (*s) {
+        printk_putc(*s++);
+    }
+}
+
+// ============ 日志级别名称 ============
+static const char *level_names[] = {
+    [0] = "EMERG",
+    [1] = "ALERT",
+    [2] = "CRIT",
+    [3] = "ERR",
+    [4] = "WARNING",
+    [5] = "NOTICE",
+    [6] = "INFO",
+    [7] = "DEBUG",
+};
+
+// ============ 核心 printk 实现 ============
+
+int printk(const char *fmt, ...) {
+    char buf[PRINTK_BUFFER_SIZE];
+    int ret;
+    
+    ret = snprintf(buf, sizeof(buf), fmt);
+    
+    if (ret > 0) {
+        printk_puts(buf);
+    }
+    
+    return ret;
+}
+
+// ============ 带日志级别的 printk ============
+int printk_level(int level, const char *fmt, ...) {
+    char buf[PRINTK_BUFFER_SIZE];
+    char timestamp_buf[32];
+    char level_buf[16];
+    int ret;
+    int offset = 0;
+    
+    // 检查日志级别
+    if (level < log_level) {
+        return 0;  // No output for lower levels
+    }
+    
+    // ========== 1. 添加时间戳 ==========
+    if (timestamp_enabled) {
+        unsigned long long ms = get_timestamp_ms();
+        unsigned long long sec = ms / 1000;
+        unsigned long long msec = ms % 1000;
+        // The snprintf function only has basic support for %llu
+        int len = snprintf(timestamp_buf, sizeof(timestamp_buf), 
+                          "[%llu.%llu] ", sec, msec);
+        for (int i = 0; i < len && i < (int)sizeof(timestamp_buf); i++) {
+            buf[offset++] = timestamp_buf[i];
+        }
+    }
+    
+    // ========== 2. 添加日志级别 ==========
+    if (level >= 0 && level <= 7) {
+        // 带颜色的日志级别（终端支持 ANSI）
+        int len = snprintf(level_buf, sizeof(level_buf), 
+                          "<%s> ", level_names[level]);
+        for (int i = 0; i < len && i < (int)sizeof(level_buf); i++) {
+            buf[offset++] = level_buf[i];
+        }
+    }
+    
+    // ========== 3. 格式化用户消息 ==========
+    ret = snprintf(buf + offset, sizeof(buf) - offset, fmt);
+    
+    if (ret > 0) {
+        // 输出到 COM1
+        printk_puts(buf);
+        // 确保换行
+        if (buf[offset + ret - 1] != '\n') {
+            printk_putc('\n');
+        }
+    }
+    
+    return offset + ret;
+}
+
+void printk_timestamp_enable(int enable) {
+    timestamp_enabled = enable ? 1 : 0;
+}
+// ============ API 函数 ============
+void printk_init(void) {    
+    // 获取启动时间
+    boot_time_ticks = get_timestamp_ms();
+    
+    // 输出启动信息
+    printk_level(LOGLEVEL_INFO, "printk initialized\n");
+}
+
+void printk_set_level(int level) {
+    if (level < 0) level = 0;
+    if (level > 7) level = 7;
+    log_level = level;
+}
+
+int printk_get_level(void) {
+    return log_level;
+}

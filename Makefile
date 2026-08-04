@@ -23,12 +23,15 @@ NASM=nasm
 CFLAGS := -m64 -ffreestanding -I$(OUT) \
          -Wall -Wextra \
          -fno-stack-protector -fno-pic -fno-pie \
-         -nostdlib -nostdinc
+         -nostdlib -nostdinc -mno-red-zone
 LDFLAGS := -z max-page-size=0x1000 \
           --no-warn-rwx-segments
 # Source files
-DIRS := src
-KERNEL_OBJS := $(OUT)src/kernel.o $(OUT)src/gop.o $(OUT)src/stdlib.o
+DIRS := src src/uart
+obj- :=
+obj-n :=
+obj-m :=
+obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V
@@ -44,6 +47,8 @@ EXTRAVERSION=$(CONFIG_LOCALVERSION)
 ifeq ($(CONFIG_WERROR),y)
 CFLAGS += -Werror
 endif
+obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o
+obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
 target-y := $(OUT)kernel.bin
 
 all: $(target-y)
@@ -67,7 +72,7 @@ $(OUT)%.nasm.o: %.asm $(OUT)autoconf.h
 
 ################ Kernel build rules
 
-$(OUT)kernel.elf: src/linker.ld $(KERNEL_OBJS)
+$(OUT)kernel.elf: src/linker.ld $(obj-y)
 	$(call kecho,LD,$@)
 	$(Q)$(LD) $(LDFLAGS) -o $@ -T $^
 

@@ -2,24 +2,24 @@
 #include "gop.h"
 #include "kernel.h"
 
-// ---------- 初始化：从 rdi 获取 BootInfo 指针 ----------
+// ---------- Init ----------
 int gop_init(KernelBootInfo** info) {
     return (*info)->fb.base != 0;
 }
 
-// ---------- 工具：获取帧缓冲区指针 ----------
+// ---------- Tool ----------
 static inline unsigned int* get_fb(KernelBootInfo* info) {
     return (unsigned int*)info->fb.base;
 }
 
-// ---------- 像素 ----------
+// ---------- Pixel ----------
 void gop_put_pixel(KernelBootInfo* info, unsigned int x, unsigned int y, unsigned int color) {
     if (!info->fb.base || x >= info->fb.width || y >= info->fb.height) return;
     unsigned int* fb = get_fb(info);
     fb[y * info->fb.width + x] = color;
 }
 
-// ---------- 矩形 ----------
+// ---------- Rect ----------
 void gop_draw_rect(KernelBootInfo* info, unsigned int x, unsigned int y,
                    unsigned int w, unsigned int h, unsigned int color) {
     if (!info->fb.base) return;
@@ -35,12 +35,12 @@ void gop_draw_rect(KernelBootInfo* info, unsigned int x, unsigned int y,
     }
 }
 
-// ---------- 全屏填充 ----------
+// ---------- Fill Screen ----------
 void gop_fill_screen(KernelBootInfo* info, unsigned int color) {
     gop_draw_rect(info, 0, 0, info->fb.width, info->fb.height, color);
 }
 
-// ---------- 清除 ----------
+// ---------- Clear ----------
 void gop_clear(KernelBootInfo* info) {
     gop_fill_screen(info, 0x00000000);
 }

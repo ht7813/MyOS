@@ -12,3 +12,31 @@ config WERROR
 
 endmenu  # General Setup
 
+menu "Graphics Support"
+
+config GOP_SUPPORT
+        bool "UEFI GOP Support"
+        help
+          Support UEFI GOP
+
+endmenu
+
+menu "UART Support"
+
+config COM1_UART_SUPPORT
+        bool "Suport UART For Legacy COM1 (qemu default serial)"
+        help
+          Support UART For this chip
+
+endmenu
+
+menu "Printk Configs"
+
+config PRINTK_TIMESTAMP
+        bool "printk timestamp support"
+        help
+          Say Y here to have the printk output with timestamp.
+          This feature needs CPU Clock.
+          If in doubt, say N.
+
+endmenu
