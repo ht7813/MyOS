@@ -22,6 +22,3 @@ void panic(const char *fmt, ...);
         panic("Assertion failed: %s at %s:%d\n", #cond, __FILE__, __LINE__); \
     } \
 } while(0)
-
-__attribute__((noreturn))
-void panic_simple(const char *msg);

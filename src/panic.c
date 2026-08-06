@@ -1,7 +1,6 @@
 // panic.c
 #include "panic.h"
 #include "printk.h"
-#include "kernel.h"
 
 // ============ 全局状态 ============
 static int panic_in_progress = 0;
@@ -48,24 +47,4 @@ void panic(const char *fmt, ...) {
     while(1) {
         __asm__("hlt");
     }
-}
-
-// ============ 简化版（用于早期启动） ============
-__attribute__((noreturn))
-void panic_simple(const char *msg) {
-    // 直接用串口输出，不依赖 printk（可能还没初始化）
-    const char *p = msg;
-    while (*p) {
-        __asm__ volatile (
-            "mov $0x3F8, %%dx\n"
-            "mov %0, %%al\n"
-            "out %%al, %%dx\n"
-            :
-            : "r"(*p++)
-            : "rdx", "rax"
-        );
-    }
-    
-    __asm__("cli");
-    while(1) __asm__("hlt");
 }

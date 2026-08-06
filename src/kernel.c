@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "stdlib.h"
 #include "gop.h"
-#include "uart/uart.h"
 #include <autoconf.h>
 #include "printk.h"
 #include "panic.h"
@@ -11,7 +10,7 @@ __attribute__((section(".text.entry"))) void _start(void) {
     KernelBootInfo* boot_info;
     boot_info = (KernelBootInfo*)0x5000;
     kernel_main(boot_info); // Start Kernel
-    panic_simple("Kernel main returned!"); // Shouldn't go here
+    __asm__("int3"); // Shouldn't go here
 }
 void kernel_main(KernelBootInfo* boot_info) {
     printk_init();
