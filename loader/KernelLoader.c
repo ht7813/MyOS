@@ -1,4 +1,4 @@
-/* KernelLoader.c - UEFI application to load and jump to a custom kernel */
+/* KernelLoader.c - UEFI application to load and jump to MyOS kernel */
 // SPDX-License-Identifier: GPL-2.0-only
 #include <Uefi.h>
 #include <Library/UefiLib.h>
