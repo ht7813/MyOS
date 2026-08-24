@@ -215,8 +215,8 @@ efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
 
   /* 9. Fill boot info */
   BootInfo.rsdp = 0;
-  BootInfo.firmware_vendor = (unsigned long long)(CHAR16 *)L"GNU-EFI";
-  BootInfo.firmware_revision = 0x00010000;
+  BootInfo.firmware_vendor = (unsigned long long)SystemTable->FirmwareVendor;
+  BootInfo.firmware_revision = SystemTable->FirmwareRevision;
   BootInfo.cmdline = (unsigned long long)(CHAR16 *)L"test";
   BootInfo.boot_device = (unsigned long long)ImageHandle;
   BootInfo.kernel_base = LoadBase;
