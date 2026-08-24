@@ -30,10 +30,10 @@ CPP=cpp
 NASM=nasm
 
 # UEFI specific tools
-export ARCH := $(shell uname -m | sed s,i[3456789]86,ia32,)
-EFIINC = $(CROSS_PREFIX)/usr/include/efi
+export ARCH = $(shell uname -m | sed s,i[3456789]86,ia32,)
+EFIINC = /usr/include/efi
 EFIINCS = -I$(EFIINC) -I$(EFIINC)/$(ARCH) -I$(EFIINC)/protocol
-EFILIB = $(CROSS_PREFIX)/usr/lib
+export EFILIB = /usr/lib
 EFICRT0 = $(EFILIB)/crt0-efi-$(ARCH).o
 EFILIBFILE = -lefi -lgnuefi
 
@@ -86,7 +86,9 @@ endif
 obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o $(OUT)src/gop_text.o
 obj-$(CONFIG_TEXT_TERM_SUPPORT) += $(OUT)src/text_terminal.o
 obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
-
+ifeq ($(CONFIG_DEBUG_KERNEL),y)
+CFLAGS += -g
+endif
 # Targets
 target- :=
 target-m :=

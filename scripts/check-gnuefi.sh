@@ -33,7 +33,7 @@ log_error() {
     echo "$@" >&2
 }
 
-EFI_LIB_PATHS="/usr/lib /usr/lib/${ARCH}-linux-gnu /usr/lib64"
+EFI_LIB_PATHS="$EFILIB"
 EFI_FOUND=0
 EFI_PATH=""
 

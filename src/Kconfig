@@ -18,6 +18,14 @@ config EFI_LOADER
 	  This allows booting the kernel from UEFI firmware.
 	  You need GNU-EFI to compile this.
 
+config DEBUG_KERNEL
+	bool "Debug Kernel"
+	default n
+	help
+	  Build a kernel with debug_info
+	  This is helpful on debugging
+	  Debug info only in kernel.elf.unstripped
+
 endmenu  # General Setup
 
 menu "Graphics Support"
