@@ -1,12 +1,241 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "stdlib.h"
-void* memcpy(void* dest, const void* src, unsigned int n) {
-    unsigned char* d = (unsigned char*)dest;
-    const unsigned char* s = (const unsigned char*)src;
-    for (unsigned int i = 0; i < n; i++) {
-        d[i] = s[i];
+#include "kernel.h"
+
+// ============ 内存操作 ============
+
+void *memset(void *s, int c, size_t n) {
+    unsigned char *p = (unsigned char *)s;
+    
+    // 优化：按 8 字节对齐写入
+    if (n >= 8 && ((uintptr_t)p & 7) == 0) {
+        uint64_t *p64 = (uint64_t *)p;
+        uint64_t val = (uint64_t)(unsigned char)c;
+        val |= val << 8;
+        val |= val << 16;
+        val |= val << 32;
+        
+        while (n >= 8) {
+            *p64++ = val;
+            n -= 8;
+        }
+        p = (unsigned char *)p64;
     }
+    
+    // 剩余字节
+    while (n--) {
+        *p++ = (unsigned char)c;
+    }
+    
+    return s;
+}
+
+void *memcpy(void *dest, const void *src, size_t n) {
+    unsigned char *d = (unsigned char *)dest;
+    const unsigned char *s = (const unsigned char *)src;
+    
+    if (d == s || n == 0) return dest;
+    
+    // 按 8 字节对齐复制（提高效率）
+    if (n >= 8 && ((uintptr_t)d & 7) == 0 && ((uintptr_t)s & 7) == 0) {
+        uint64_t *d64 = (uint64_t *)d;
+        const uint64_t *s64 = (const uint64_t *)s;
+        
+        while (n >= 8) {
+            *d64++ = *s64++;
+            n -= 8;
+        }
+        d = (unsigned char *)d64;
+        s = (const unsigned char *)s64;
+    }
+    
+    // 剩余字节
+    while (n--) {
+        *d++ = *s++;
+    }
+    
     return dest;
+}
+
+void *memmove(void *dest, const void *src, size_t n) {
+    unsigned char *d = (unsigned char *)dest;
+    const unsigned char *s = (const unsigned char *)src;
+    
+    if (d == s || n == 0) return dest;
+    
+    // 如果重叠，从后往前复制
+    if (d > s && d < s + n) {
+        d += n;
+        s += n;
+        while (n--) {
+            *--d = *--s;
+        }
+    } else {
+        // 不重叠，从前往后复制
+        while (n--) {
+            *d++ = *s++;
+        }
+    }
+    
+    return dest;
+}
+
+int memcmp(const void *s1, const void *s2, size_t n) {
+    const unsigned char *p1 = (const unsigned char *)s1;
+    const unsigned char *p2 = (const unsigned char *)s2;
+    
+    while (n--) {
+        if (*p1 != *p2) {
+            return *p1 - *p2;
+        }
+        p1++;
+        p2++;
+    }
+    return 0;
+}
+
+// ============ 字符串操作 ============
+
+size_t strlen(const char *s) {
+    size_t len = 0;
+    while (s[len]) len++;
+    return len;
+}
+
+char *strcpy(char *dest, const char *src) {
+    char *d = dest;
+    while (*src) {
+        *d++ = *src++;
+    }
+    *d = '\0';
+    return dest;
+}
+
+char *strncpy(char *dest, const char *src, size_t n) {
+    char *d = dest;
+    size_t i = 0;
+    
+    while (i < n && *src) {
+        *d++ = *src++;
+        i++;
+    }
+    
+    while (i < n) {
+        *d++ = '\0';
+        i++;
+    }
+    
+    return dest;
+}
+
+int strcmp(const char *s1, const char *s2) {
+    while (*s1 && *s2 && (*s1 == *s2)) {
+        s1++;
+        s2++;
+    }
+    return (unsigned char)*s1 - (unsigned char)*s2;
+}
+
+int strncmp(const char *s1, const char *s2, size_t n) {
+    while (n-- && *s1 && *s2 && (*s1 == *s2)) {
+        s1++;
+        s2++;
+    }
+    if (n == 0) return 0;
+    return (unsigned char)*s1 - (unsigned char)*s2;
+}
+
+char *strcat(char *dest, const char *src) {
+    char *d = dest;
+    
+    // 找到 dest 的结尾
+    while (*d) d++;
+    
+    // 复制 src
+    while (*src) {
+        *d++ = *src++;
+    }
+    *d = '\0';
+    
+    return dest;
+}
+
+char *strchr(const char *s, int c) {
+    while (*s) {
+        if (*s == (char)c) return (char *)s;
+        s++;
+    }
+    return NULL;
+}
+
+// ============ 转换函数 ============
+
+void itoa(int n, char *buf, int base) {
+    char *p = buf;
+    char *q = buf;
+    int tmp;
+    int is_negative = 0;
+    
+    if (n == 0) {
+        *p++ = '0';
+        *p = '\0';
+        return;
+    }
+    
+    if (n < 0 && base == 10) {
+        is_negative = 1;
+        n = -n;
+    }
+    
+    while (n > 0) {
+        tmp = n % base;
+        *p++ = (tmp < 10) ? '0' + tmp : 'a' + tmp - 10;
+        n /= base;
+    }
+    
+    if (is_negative) {
+        *p++ = '-';
+    }
+    
+    *p-- = '\0';
+    
+    // 反转字符串
+    while (q < p) {
+        tmp = *q;
+        *q = *p;
+        *p = tmp;
+        q++;
+        p--;
+    }
+}
+
+void utoa(unsigned int n, char *buf, int base) {
+    char *p = buf;
+    char *q = buf;
+    int tmp;
+    
+    if (n == 0) {
+        *p++ = '0';
+        *p = '\0';
+        return;
+    }
+    
+    while (n > 0) {
+        tmp = n % base;
+        *p++ = (tmp < 10) ? '0' + tmp : 'a' + tmp - 10;
+        n /= base;
+    }
+    
+    *p-- = '\0';
+    
+    // 反转
+    while (q < p) {
+        tmp = *q;
+        *q = *p;
+        *p = tmp;
+        q++;
+        p--;
+    }
 }
 
 void memset_zero(void *buf, size_t size) {

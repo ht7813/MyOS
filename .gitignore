@@ -1,3 +1,9 @@
 .config
 .config.old
 out/
+.vscode/
+.idea/
+*.o
+*.efi
+*.elf
+*.so

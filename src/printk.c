@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "printk.h"
 #include "uart/uart.h"
+#include "text_terminal.h"
 #include "stdlib.h"
+#include "cpu_freq.h"
 #include <autoconf.h>
+
+static TextTerminal* textterm = NULL;
 
 // ============ 配置 ============
 #define PRINTK_BUFFER_SIZE  512
@@ -19,7 +23,7 @@ static unsigned long long get_timestamp_ms(void) {
     unsigned long long tsc;
     __asm__ volatile ("rdtsc" : "=A"(tsc));
     // Guess What's Your cpu's frequency?
-    return tsc / 2000000;  // 2GHz -> 毫秒
+    return tsc / (get_cpu_freq() * 1000);  // 2GHz -> 毫秒
 }
 
 // ============ 格式化输出（内部函数） ============
@@ -27,6 +31,9 @@ static void printk_putc(char c) {
     // 使用你的 uart_putc（内联汇编版本）
     #if CONFIG_COM1_UART_SUPPORT
     uart_putc(c);
+    #endif
+    #if CONFIG_TEXT_TERM_SUPPORT
+    if (textterm != NULL) term_putchar(textterm, c);
     #endif
 }
 
@@ -54,7 +61,10 @@ int printk(const char *fmt, ...) {
     char buf[PRINTK_BUFFER_SIZE];
     int ret;
     
-    ret = snprintf(buf, sizeof(buf), fmt);
+    va_list args;
+    va_start(args, fmt);
+    ret = vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
     
     if (ret > 0) {
         printk_puts(buf);
@@ -72,7 +82,7 @@ int printk_level(int level, const char *fmt, ...) {
     int offset = 0;
     
     // 检查日志级别
-    if (level < log_level) {
+    if (level > log_level) {
         return 0;  // No output for lower levels
     }
     
@@ -100,7 +110,10 @@ int printk_level(int level, const char *fmt, ...) {
     }
     
     // ========== 3. 格式化用户消息 ==========
-    ret = snprintf(buf + offset, sizeof(buf) - offset, fmt);
+    va_list args;
+    va_start(args, fmt);
+    ret = vsnprintf(buf + offset, sizeof(buf) - offset, fmt, args);
+    va_end(args);
     
     if (ret > 0) {
         // 输出到 COM1
@@ -124,6 +137,9 @@ void printk_init(void) {
     
     // 输出启动信息
     printk_level(LOGLEVEL_INFO, "printk initialized\n");
+}
+void printk_init_textterm(TextTerminal* term) {
+    textterm = term;
 }
 
 void printk_set_level(int level) {

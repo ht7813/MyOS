@@ -67,7 +67,7 @@ DIRS := src src/uart
 obj- :=
 obj-n :=
 obj-m :=
-obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o
+obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o $(OUT)src/cpu_freq.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V
@@ -84,6 +84,7 @@ ifeq ($(CONFIG_WERROR),y)
 CFLAGS += -Werror
 endif
 obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o $(OUT)src/gop_text.o
+obj-$(CONFIG_TEXT_TERM_SUPPORT) += $(OUT)src/text_terminal.o
 obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
 
 # Targets

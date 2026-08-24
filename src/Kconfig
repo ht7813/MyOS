@@ -27,6 +27,12 @@ config GOP_SUPPORT
         help
           Support UEFI GOP
 
+config TEXT_TERM_SUPPORT
+        bool "Text Terminal Support"
+        depends on GOP_SUPPORT
+        help
+          This Config Adds Text Terminal System Support
+
 endmenu
 
 menu "UART Support"
