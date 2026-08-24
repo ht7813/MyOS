@@ -30,7 +30,7 @@ CPP=cpp
 NASM=nasm
 
 # UEFI specific tools
-ARCH = $(shell uname -m | sed s,i[3456789]86,ia32,)
+export ARCH := $(shell uname -m | sed s,i[3456789]86,ia32,)
 EFIINC = $(CROSS_PREFIX)/usr/include/efi
 EFIINCS = -I$(EFIINC) -I$(EFIINC)/$(ARCH) -I$(EFIINC)/protocol
 EFILIB = $(CROSS_PREFIX)/usr/lib

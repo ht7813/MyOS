@@ -33,7 +33,7 @@ log_error() {
     echo "$@" >&2
 }
 
-EFI_LIB_PATHS="/usr/lib /usr/lib/x86_64-linux-gnu /usr/lib64"
+EFI_LIB_PATHS="/usr/lib /usr/lib/${ARCH}-linux-gnu /usr/lib64"
 EFI_FOUND=0
 EFI_PATH=""
 
@@ -49,7 +49,7 @@ check_file() {
 # 检查 GNU-EFI
 for path in $EFI_LIB_PATHS; do
     if check_file "$path/libefi.a" && check_file "$path/libgnuefi.a" && \
-       check_file "$path/crt0-efi-x86_64.o" && check_file "$path/elf_x86_64_efi.lds"; then
+       check_file "$path/crt0-efi-${ARCH}.o" && check_file "$path/elf_${ARCH}_efi.lds"; then
         EFI_FOUND=1
         EFI_PATH="$path"
         break
