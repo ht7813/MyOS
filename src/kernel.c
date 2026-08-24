@@ -6,6 +6,7 @@
 #include <autoconf.h>
 #include "printk.h"
 #include "panic.h"
+#include "vm_detect.h"
 #include "cpu_freq.h"
 void kernel_main(KernelBootInfo* boot_info);
 void draw_ui(KernelBootInfo* info);
@@ -34,6 +35,7 @@ void kernel_main(KernelBootInfo* boot_info) {
     uefi_wstr_to_ascii((const unsigned short*)boot_info->firmware_vendor, vendor_ascii, sizeof(vendor_ascii));
     printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel 0.1 with cmdline: %s\n", cmdline_ascii);
     printk_level(LOGLEVEL_INFO, "Firmware Vendor: %s\n", vendor_ascii);
+    printk_level(LOGLEVEL_INFO, "Running on: %s\n", vm_type_to_string(detect_vm_type()));
 #if CONFIG_TEXT_TERM_SUPPORT
     term_print_color(term, "========================================\n", 
                      COLOR_CYAN, COLOR_BLACK);
@@ -65,12 +67,14 @@ void kernel_main(KernelBootInfo* boot_info) {
         tick += 10;
         term_update_cursor(term, tick);
         if (tick % 2000 == 0) printk_level(LOGLEVEL_DEBUG, "Count: %d", count++);
+        if (count > 15) term_print(term, "$ startui\n");
         
         // 简单的延迟
         for (volatile int i = 0; i < 1000000; i++);
     }
     #endif
     #if CONFIG_GOP_SUPPORT
+    printk_level(LOGLEVEL_DEBUG, "Drawing UI...");
     draw_ui(boot_info);
     #endif
     while(1) __asm__("hlt");
@@ -78,23 +82,88 @@ void kernel_main(KernelBootInfo* boot_info) {
 #if CONFIG_GOP_SUPPORT
 // Placeholder
 void draw_ui(KernelBootInfo* info) {
-    if (info->fb.base == (unsigned long long)NULL) panic("GOP not initialized! Cannot continue!");
-    gop_fill_screen(info, 0x00103060);
-
-    gop_draw_rect(info, 0, 0, info->fb.width, 30, 0x00404040);
-
-    gop_draw_rect(info, 10, 6, 18, 18, 0x00FF00);
-
-    gop_draw_rect(info, 10, 40, info->fb.width - 20, info->fb.height - 100, 0x00FFFFFF);
-
-    for (int i = 0; i < 50; i++) {
-        unsigned int color = 0x0000FF + (i * 0x000200);
-        gop_draw_rect(info, 20 + i * 4, 60, 3, 20, color);
+    if (info->fb.base == (unsigned long long)NULL) {
+        panic("GOP not initialized! Cannot continue!");
     }
 
-    gop_draw_rect(info, 100, info->fb.height - 60, 120, 40, 0x00AA00);
-    gop_draw_rect(info, 300, info->fb.height - 60, 120, 40, 0x00AA00);
+    // 背景色
+    gop_fill_screen(info, 0x00103060);
 
+    // 顶部任务栏
+    gop_draw_rect(info, 0, 0, info->fb.width, 30, 0x00404040);
+
+    // 开始菜单按钮（带文字）
+    gop_draw_rect(info, 10, 6, 18, 18, 0x00FF00);
+
+    // 顶部任务栏文字
+    gop_print(info, 40, 8, "MyOS v0.1", 0x00FFFFFF, 0x00404040);
+
+    // 时间显示（右上角）
+    gop_print(info, info->fb.width - 150, 8, "00:00:00", 0x00FFFFFF, 0x00404040);
+
+    // 主窗口边框
+    gop_draw_rect(info, 10, 40, info->fb.width - 20, info->fb.height - 100, 0x00FFFFFF);
+
+    // 窗口标题栏
+    gop_draw_rect(info, 10, 40, info->fb.width - 20, 25, 0x00444488);
+    gop_print(info, 20, 46, "MyOS Desktop", 0x00FFFFFF, 0x00444488);
+
+    // 窗口内容区域
+    gop_draw_rect(info, 12, 67, info->fb.width - 24, info->fb.height - 149, 0x00000000);
+
+    // 内容区域文字（带颜色）
+    gop_print(info, 20, 80, "Welcome to MyOS!", 0x00FFFFFF, 0x00000000);
+    gop_print(info, 20, 100, "GOP Text Rendering System works!", 0x0000FFFF, 0x00000000);
+    //gop_print(info, 20, 120, "CPU Frequency: ??? MHz", 0x0000FF00, 0x00000000);
+
+    // CPU 频率信息（带颜色）
+    unsigned long freq = get_cpu_freq();
+    char freq_str[32];
+    snprintf(freq_str, 32, "CPU Frequency: %lu MHz", freq);
+    gop_print(info, 20, 120, freq_str, 0x0000FF00, 0x00000000);
+
+    // 虚拟机信息
+    vm_type_t vm = detect_vm_type();
+    const char* vm_name = vm_type_to_string(vm);
+    char vm_str[64];
+    snprintf(vm_str, 64, "Running on: %s", vm_name);
+    gop_print(info, 20, 140, vm_str, 0x00FFAA00, 0x00000000);
+
+    // 系统信息
+    gop_print(info, 20, 160, "System Information:", 0x00FFFF00, 0x00000000);
+
+    char mem_str[64];
+    snprintf(mem_str, 64, "Memory: %u MB", (unsigned int)(info->memmap_size * info->memmap_desc_size / 1024 / 1024));
+    gop_print(info, 30, 180, mem_str, 0x00CCCCCC, 0x00000000);
+
+    char res_str[64];
+    snprintf(res_str, 64, "Display: %ux%u", info->fb.width, info->fb.height);
+    gop_print(info, 30, 200, res_str, 0x00CCCCCC, 0x00000000);
+
+    // 彩色渐变条
+    for (int i = 0; i < 50; i++) {
+        unsigned int color = 0x0000FF + (i * 0x000200);
+        gop_draw_rect(info, 200 + i * 4, 60, 3, 20, color);
+    }
+
+    // 底部按钮（带文字）
+    gop_draw_rect(info, 100, info->fb.height - 60, 120, 40, 0x00AA00);
+    gop_print(info, 110, info->fb.height - 52, "OK", 0x00FFFFFF, 0x00AA00);
+
+    gop_draw_rect(info, 300, info->fb.height - 60, 120, 40, 0x00AA00);
+    gop_print(info, 310, info->fb.height - 52, "Cancel", 0x00FFFFFF, 0x00AA00);
+
+    // 右下角系统信息
     gop_draw_rect(info, info->fb.width - 80, 6, 60, 18, 0x00FF8800);
+    gop_print(info, info->fb.width - 75, 10, "MyOS", 0x00FFFFFF, 0x00FF8800);
+
+    // 底部状态栏
+    gop_draw_rect(info, 0, info->fb.height - 30, info->fb.width, 30, 0x00303030);
+    gop_print(info, 10, info->fb.height - 22, "Ready", 0x00AAAAAA, 0x00303030);
+
+    // 右下角状态信息
+    char status_str[64];
+    snprintf(status_str, 64, "Terminal: %ux%u", term->cols, term->rows);
+    gop_print(info, info->fb.width - 200, info->fb.height - 22, status_str, 0x00AAAAAA, 0x00303030);
 }
 #endif

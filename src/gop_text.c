@@ -4,14 +4,11 @@
 
 void gop_put_char(KernelBootInfo* info, unsigned int x, unsigned int y,
                   char c, unsigned int fg_color, unsigned int bg_color) {
-    // 安全检查
-    if (!info || !info->fb.base || c < 0 || c > 127) return;
-
     // 获取字体数据（每个字符 16 字节）
     const unsigned char *font_data = &font8x16_basic[c * 16];
 
-    unsigned int pitch = info->fb.pitch;
-    unsigned int bpp = info->fb.bpp / 8;
+    //unsigned int pitch = info->fb.pitch;
+    //unsigned int bpp = info->fb.bpp / 8;
 
     // 遍历 16 行
     for (int row = 0; row < 16; row++) {

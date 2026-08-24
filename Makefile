@@ -67,7 +67,7 @@ DIRS := src src/uart
 obj- :=
 obj-n :=
 obj-m :=
-obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o $(OUT)src/cpu_freq.o
+obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o $(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V

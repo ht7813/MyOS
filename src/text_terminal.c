@@ -28,7 +28,7 @@ TextTerminal* term_init(KernelBootInfo *boot_info) {
     g_terminal.scroll_buffer_size = 100;  // 保存 100 行历史
     g_terminal.scroll_buffer_head = 0;
     g_terminal.scroll_buffer = (char**)kmalloc(g_terminal.scroll_buffer_size * sizeof(char*));
-    for (int i = 0; i < g_terminal.scroll_buffer_size; i++) {
+    for (unsigned int i = 0; i < g_terminal.scroll_buffer_size; i++) {
         g_terminal.scroll_buffer[i] = NULL;
     }
     
@@ -80,10 +80,10 @@ void term_scroll(TextTerminal *term) {
     }
     
     // 向上移动所有行
-    unsigned int row_bytes = term->cols * TERM_FONT_WIDTH * (term->boot_info->fb.bpp / 8);
+    //unsigned int row_bytes = term->cols * TERM_FONT_WIDTH * (term->boot_info->fb.bpp / 8);
     unsigned int src_offset = TERM_FONT_HEIGHT * term->boot_info->fb.pitch;
     unsigned int dst_offset = 0;
-    unsigned int total_height = term->rows * TERM_FONT_HEIGHT;
+    //unsigned int total_height = term->rows * TERM_FONT_HEIGHT;
     unsigned int copy_size = (term->rows - 1) * TERM_FONT_HEIGHT * term->boot_info->fb.pitch;
     
     // 使用 memmove 移动帧缓冲内容
