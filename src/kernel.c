@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "stdlib.h"
 #include "gop.h"
+#include "gop_text.h"
 #include <autoconf.h>
 #include "printk.h"
 #include "panic.h"
 void kernel_main(KernelBootInfo* boot_info);
 void draw_ui(KernelBootInfo* info);
-__attribute__((section(".text.entry"))) void _start(void) {
-    KernelBootInfo* boot_info;
-    boot_info = (KernelBootInfo*)0x5000;
+void _start(KernelBootInfo* boot_info) {
     kernel_main(boot_info); // Start Kernel
     __asm__("int3"); // Shouldn't go here
 }
 void kernel_main(KernelBootInfo* boot_info) {
     printk_init();
     printk_set_level(LOGLEVEL_DEBUG); 
-#if CONFIG_COM1_UART_SUPPORT
     char cmdline_ascii[256];
     char vendor_ascii[256];
     
@@ -24,7 +22,6 @@ void kernel_main(KernelBootInfo* boot_info) {
     uefi_wstr_to_ascii((const unsigned short*)boot_info->firmware_vendor, vendor_ascii, sizeof(vendor_ascii));
     printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel 0.0.1 with cmdline: %s\n", cmdline_ascii);
     printk_level(LOGLEVEL_INFO, "Firmware Vendor: %s\n", vendor_ascii);
-#endif
 #if CONFIG_GOP_SUPPORT
     if (!gop_init(&boot_info)) {
         panic("GOP not available! Cannot continue.\n");
@@ -32,6 +29,12 @@ void kernel_main(KernelBootInfo* boot_info) {
     ASSERT(boot_info->fb.base != (unsigned long long)NULL);
     printk_level(LOGLEVEL_DEBUG, "Drawing UI...\n");
     draw_ui(boot_info);
+    //gop_fill_screen(boot_info, 0x000000);  // 黑色
+
+    // 测试字符渲染
+    gop_print(boot_info, 10, 10, "Hello, MyOS!\n", 0x00FFFFFF, 0x00000000);
+    gop_print(boot_info, 10, 30, "GOP Text Rendering System works!\n", 0x0000FF00, 0x00000000);
+    gop_print(boot_info, 10, 50, "Font rendering test", 0x00FF0000, 0x00000000);
 #endif
 
     __asm__("cli");

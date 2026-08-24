@@ -1,6 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
+
+ifeq ($(filter output-sync,$(.FEATURES)),)
+$(error GNU Make >= 4.0 is required. Your Make version is $(MAKE_VERSION))
+endif
+
+$(if $(filter __%, $(MAKECMDGOALS)), \
+	$(error targets prefixed with '__' are only for internal use))
+
 # Output directory
-OUT=out/
+OUT ?= out/
 
 # Common command definitions
 export HOSTCC             := $(CC)
@@ -20,12 +28,40 @@ STRIP=$(CROSS_PREFIX)strip
 PYTHON=python
 CPP=cpp
 NASM=nasm
+
+# UEFI specific tools
+ARCH = $(shell uname -m | sed s,i[3456789]86,ia32,)
+EFIINC = $(CROSS_PREFIX)/usr/include/efi
+EFIINCS = -I$(EFIINC) -I$(EFIINC)/$(ARCH) -I$(EFIINC)/protocol
+EFILIB = $(CROSS_PREFIX)/usr/lib
+EFICRT0 = $(EFILIB)/crt0-efi-$(ARCH).o
+EFILIBFILE = -lefi -lgnuefi
+
+# Kernel CFLAGS
 CFLAGS := -m64 -ffreestanding -I$(OUT) \
          -Wall -Wextra \
          -fno-stack-protector -fno-pic -fno-pie \
          -nostdlib -nostdinc -mno-red-zone
+
+# Loader CFLAGS (UEFI)
+LOADER_CFLAGS := -fno-stack-protector \
+                 -fPIC -mno-red-zone -fshort-wchar \
+                 -Wall -Wextra \
+                 -I$(srctree)/loader -I$(srctree)/src \
+                 $(EFIINCS)
+
+ifeq ($(ARCH),x86_64)
+	LOADER_CFLAGS += -DEFI_FUNCTION_WRAPPER
+endif
+
+# Loader LDFLAGS
+LOADER_LDFLAGS := -shared -Bsymbolic -nostdlib -L $(EFILIB) \
+                  -znocombreloc -T $(EFILIB)/elf_x86_64_efi.lds
+
+# Kernel LDFLAGS
 LDFLAGS := -z max-page-size=0x1000 \
           --no-warn-rwx-segments
+
 # Source files
 DIRS := src src/uart
 obj- :=
@@ -47,14 +83,20 @@ EXTRAVERSION=$(CONFIG_LOCALVERSION)
 ifeq ($(CONFIG_WERROR),y)
 CFLAGS += -Werror
 endif
-obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o
+obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o $(OUT)src/gop_text.o
 obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
-target-y := $(OUT)kernel.bin
+
+# Targets
+target- :=
+target-m :=
+target-n :=
+target-y := $(OUT)kernel.elf
+target-$(CONFIG_EFI_LOADER) += $(OUT)loader.efi
 
 all: $(target-y)
 
 # Make definitions
-.PHONY : all clean distclean FORCE
+.PHONY : all clean distclean FORCE loader-clean
 .DELETE_ON_ERROR:
 
 
@@ -64,21 +106,58 @@ include $(srctree)/scripts/Makefile.utils
 
 $(OUT)%.o: %.c $(OUT)autoconf.h
 	$(call kecho,CC,$@)
-	$(Q)$(CC) $(CFLAGS) -c $< -o $@
+	$(Q)$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(OUT)%.nasm.o: %.asm $(OUT)autoconf.h
 	$(call kecho,NASM,$@)
 	$(Q)$(NASM) -f elf64 $< -o $@
 
+################ Loader build rules
+
+# Loader object files
+LOADER_OBJS := $(OUT)loader/loader.o
+
+gnuefiavailable:
+	$(Q)$(srctree)/scripts/check-gnuefi.sh
+
+define __gnuefiavailable
+$(Q)$(srctree)/scripts/check-gnuefi.sh -q
+endef
+
+# Loader ELF shared object
+$(OUT)loader.so: $(LOADER_OBJS)
+	$(call kecho,LD,$@)
+	$(Q)$(LD) $(LOADER_LDFLAGS) $(EFICRT0) $^ -o $@ $(EFILIBFILE)
+
+# Loader EFI application
+$(OUT)loader.efi: $(OUT)loader.so
+	$(call __gnuefiavailable)
+	$(call kecho,OBJCOPY,$@)
+	$(Q)$(OBJCOPY) -j .text -j .sdata -j .data -j .rodata \
+	                -j .dynamic -j .dynsym -j .rel -j .rela \
+	                -j .reloc -j .eh_frame -j .got -j .got.plt \
+	                --output-target=efi-app-x86_64 \
+	                $< $@
+
+# Compile loader source
+$(OUT)loader/%.o: loader/%.c $(OUT)autoconf.h
+	$(call kecho,CC,$@)
+	$(Q)mkdir -p $(OUT)loader
+	$(Q)$(CC) $(LOADER_CFLAGS) -MMD -MP -c $< -o $@
+
+# Create loader dependencies
+LOADER_DEPS := $(OUT)loader/loader.o.d
+-include $(LOADER_DEPS)
+
 ################ Kernel build rules
 
-$(OUT)kernel.elf: src/linker.ld $(obj-y)
+$(OUT)kernel.elf.unstripped: src/linker.ld $(obj-y)
 	$(call kecho,LD,$@)
 	$(Q)$(LD) $(LDFLAGS) -o $@ -T $^
 
-$(OUT)kernel.bin: $(OUT)kernel.elf
-	$(call kecho,OBJCOPY,$@)
-	$(Q)$(OBJCOPY) -O binary $< $@
+$(OUT)kernel.elf: $(OUT)kernel.elf.unstripped
+	$(call kecho,STRIP,$@)
+	$(Q)$(STRIP) $< -o $@
 
 ################ Kconfig rules
 
@@ -86,19 +165,30 @@ define do-kconfig
 $(Q)mkdir -p $(OUT)/scripts/kconfig/lxdialog
 $(Q)mkdir -p $(OUT)/include/config
 $(Q)mkdir -p $(addprefix $(OUT), $(DIRS))
+$(Q)mkdir -p $(OUT)/loader
 $(Q)$(MAKE) -C $(OUT) -f $(CURDIR)/scripts/kconfig/Makefile srctree=$(CURDIR) src=scripts/kconfig obj=scripts/kconfig Q=$(Q) Kconfig=$(CURDIR)/src/Kconfig $1
 endef
 
 $(OUT)autoconf.h : $(KCONFIG_CONFIG) ; $(call do-kconfig, silentoldconfig)
 $(KCONFIG_CONFIG): src/Kconfig ; $(call do-kconfig, olddefconfig)
 %onfig: ; $(call do-kconfig, $@)
-help: ; $(call do-kconfig, $@)
+help:
+	@echo "Main Targets: "
+	@echo "  all             - Build All Targets"
+	@echo "  clean           - Clean Build Objects"
+	@echo "  loader-clean    - Clean Build Objects (Loader only)"
+	@echo "  distclean       - Clean Build Objects (With configs)"
+	@echo "  gnuefiavailable - Check GNU-EFI Available (Needs for loader build)"
+	@echo "Kconfig Targets: "
+	$(call do-kconfig, $@)
 
-
-################ Generic rules
+################ Clean rules
 
 clean:
 	$(Q)rm -rf $(OUT)
+
+loader-clean:
+	$(Q)rm -f $(OUT)loader.efi $(OUT)loader.so $(OUT)loader/*.o $(OUT)loader/*.d
 
 distclean: clean
 	$(Q)rm -f .config .config.old

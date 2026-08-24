@@ -10,6 +10,14 @@ config WERROR
           This will turn warnings into errors during compilation.
           If in doubt, say N.
 
+config EFI_LOADER
+	bool "Build EFI loader"
+	default y
+	help
+	  Build the UEFI loader application (loader.efi) alongside the kernel.
+	  This allows booting the kernel from UEFI firmware.
+	  You need GNU-EFI to compile this.
+
 endmenu  # General Setup
 
 menu "Graphics Support"
