@@ -235,20 +235,26 @@ efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
       Print((CHAR16 *)L"Error: GetMemoryMap size failed! Status=%r\n", Status);
       return Status;
     }
-
-    MemoryMap = AllocatePool(MapSize);
+    UINTN ActualSize = MapSize + 512;
+    if (MemoryMap) FreePool(MemoryMap);
+    MemoryMap = AllocatePool(ActualSize);
     if (!MemoryMap) {
       Print((CHAR16 *)L"Error: AllocatePool for MemoryMap failed!\n");
       return EFI_OUT_OF_RESOURCES;
     }
 
-    Status = uefi_call_wrapper(BS->GetMemoryMap, 5, &MapSize, MemoryMap,
+    Status = uefi_call_wrapper(BS->GetMemoryMap, 5, &ActualSize, MemoryMap,
                                &MapKey, &DescriptorSize, &DescriptorVersion);
     if (EFI_ERROR(Status)) {
+      if (Status == EFI_BUFFER_TOO_SMALL) {
+	      Print((CHAR16 *)L"Too small. Retry...");
+	      continue;
+      }
       Print((CHAR16 *)L"Error: GetMemoryMap data failed! Status=%r\n", Status);
       FreePool(MemoryMap);
       return Status;
     }
+    MapSize = ActualSize;
 
     // 保存内存映射信息到 BootInfo（在 ExitBootServices 之前）
     BootInfo.memmap_base = (unsigned long long)MemoryMap;
