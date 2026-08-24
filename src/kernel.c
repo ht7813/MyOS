@@ -85,6 +85,7 @@ void draw_ui(KernelBootInfo* info) {
     if (info->fb.base == (unsigned long long)NULL) {
         panic("GOP not initialized! Cannot continue!");
     }
+    printk_init_textterm(NULL); // No Printk Text Term
 
     // 背景色
     gop_fill_screen(info, 0x00103060);
