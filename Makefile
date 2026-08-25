@@ -93,6 +93,7 @@ override CFLAGS += -Werror
 endif
 obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o $(OUT)src/gop_text.o
 obj-$(CONFIG_TEXT_TERM_SUPPORT) += $(OUT)src/text_terminal.o
+obj-$(CONFIG_UART_SUPPORT) += $(OUT)src/uart/uart.o
 obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
 ifeq ($(CONFIG_DEBUG_KERNEL),y)
 override CFLAGS += -g

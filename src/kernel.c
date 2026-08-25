@@ -64,14 +64,18 @@ void parse_cmdline(const char *cmdline) {
     }
 }
 void default_config(void) {
-    #if CONFIG_DEBUG_KERNEL
+    #ifdef CONFIG_DEBUG_KERNEL
     config.loglevel = LOGLEVEL_DEBUG;
     #else
     config.loglevel = LOGLEVEL_INFO;
     #endif
     config.nowait = 0;
     config.nogui = 0;
-    config.printk_timestamp = CONFIG_PRINTK_TIMESTAMP;
+#ifdef CONFIG_PRINTK_TIMESTAMP
+    config.printk_timestamp = 1;
+#else
+    config.printk_timestamp = 0;
+#endif
 }
 void apply_config(void) {
     printk_set_level(config.loglevel);
@@ -81,9 +85,9 @@ void kernel_main(KernelBootInfo* boot_info) {
     default_config();
     cpu_freq_init();
     printk_init();
-#if CONFIG_GOP_SUPPORT
+#ifdef CONFIG_GOP_SUPPORT
     if (gop_init(&boot_info)) {
-#if CONFIG_TEXT_TERM_SUPPORT
+#ifdef CONFIG_TEXT_TERM_SUPPORT
         term = term_init(boot_info);
         printk_init_textterm(term);
 #endif
@@ -100,7 +104,7 @@ void kernel_main(KernelBootInfo* boot_info) {
     printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel v%s with cmdline: %s\n", get_kernel_version(), cmdline_ascii);
     printk_level(LOGLEVEL_INFO, "Firmware Vendor: %s\n", vendor_ascii);
     printk_level(LOGLEVEL_INFO, "Running on: %s\n", vm_type_to_string(detect_vm_type()));
-#if CONFIG_TEXT_TERM_SUPPORT
+#ifdef CONFIG_TEXT_TERM_SUPPORT
     term_print_color(term, "========================================\n", 
                      COLOR_CYAN, COLOR_BLACK);
     char buf[64];
@@ -128,7 +132,7 @@ void kernel_main(KernelBootInfo* boot_info) {
     __asm__ volatile ("cli");
     unsigned long long tick = 0;
     int count = 0;
-    #if CONFIG_TEXT_TERM_SUPPORT
+    #ifdef CONFIG_TEXT_TERM_SUPPORT
     if (config.nowait) {
         if (!config.nogui) term_print(term, "$ startui\n");
     } else {
@@ -143,19 +147,19 @@ void kernel_main(KernelBootInfo* boot_info) {
         }
     }
     #endif
-    #if CONFIG_GOP_SUPPORT
+    #ifdef CONFIG_GOP_SUPPORT
     if (!config.nogui) {
         printk_level(LOGLEVEL_DEBUG, "Drawing UI...");
         draw_ui(boot_info);
     } else {
     #endif
     printk("No GUI Available");
-    #if CONFIG_GOP_SUPPORT
+    #ifdef CONFIG_GOP_SUPPORT
     }
     #endif
     while(1) __asm__ volatile ("hlt");
 }
-#if CONFIG_GOP_SUPPORT
+#ifdef CONFIG_GOP_SUPPORT
 // Placeholder
 void draw_ui(KernelBootInfo* info) {
     if (info->fb.base == (unsigned long long)NULL) {

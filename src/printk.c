@@ -4,6 +4,7 @@
 #include "text_terminal.h"
 #include "stdlib.h"
 #include "cpu_freq.h"
+#include "kernel.h"
 #include <autoconf.h>
 
 static TextTerminal* textterm = NULL;
@@ -13,7 +14,11 @@ static TextTerminal* textterm = NULL;
 
 // ============ 全局状态 ============
 static int log_level = LOGLEVEL_INFO;
-static int timestamp_enabled = CONFIG_PRINTK_TIMESTAMP;
+#ifdef CONFIG_PRINTK_TIMESTAMP
+static int timestamp_enabled = 1;
+#else
+static int timestamp_enabled = 0;
+#endif
 static unsigned long long boot_time_ticks = 0;  // 从启动开始的 tick 数
 
 // ============ 获取时间戳（简单实现） ============
@@ -29,10 +34,10 @@ static unsigned long long get_timestamp_ms(void) {
 // ============ 格式化输出（内部函数） ============
 static void printk_putc(char c) {
     // 使用你的 uart_putc（内联汇编版本）
-    #if CONFIG_COM1_UART_SUPPORT
+    #ifdef CONFIG_COM1_UART_SUPPORT
     uart_putc(c);
     #endif
-    #if CONFIG_TEXT_TERM_SUPPORT
+    #ifdef CONFIG_TEXT_TERM_SUPPORT
     if (textterm != NULL) term_putchar(textterm, c);
     #endif
 }

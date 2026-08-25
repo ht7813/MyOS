@@ -69,12 +69,21 @@ config TEXT_TERM_SUPPORT
 
 endmenu
 
-menu "UART Support"
+menu "I/O Drivers"
+
+menuconfig UART_SUPPORT
+        bool "UART Support"
+        help
+          Support UART Serial Support
+
+if UART_SUPPORT
 
 config COM1_UART_SUPPORT
         bool "Suport UART For Legacy COM1 (qemu default serial)"
         help
           Support UART For this chip
+
+endif
 
 endmenu
 

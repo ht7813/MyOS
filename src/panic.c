@@ -41,7 +41,7 @@ void panic(const char *fmt, ...) {
     }
     
     // 7. 触发调试器断点（如果连接了 GDB）
-#if CONFIG_DEBUG_KERNEL
+#ifdef CONFIG_DEBUG_KERNEL
     __asm__ volatile ("int3");
 #endif
     
