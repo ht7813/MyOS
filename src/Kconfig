@@ -14,11 +14,11 @@ config GNUEFI_IS_AVAILABLE
 menu "General Setup"
 
 config WERROR
-        bool "Compile the kernel with warnings as errors"
-        help
-          Say Y here to have the kernel compile with -Werror flag.
-          This will turn warnings into errors during compilation.
-          If in doubt, say N.
+  bool "Compile the kernel with warnings as errors"
+  help
+    Say Y here to have the kernel compile with -Werror flag.
+    This will turn warnings into errors during compilation.
+    If in doubt, say N.
 
 config EFI_LOADER
 	bool "Build EFI loader"
@@ -30,24 +30,24 @@ config EFI_LOADER
 	  You need GNU-EFI to compile this.
 
 choice
-    prompt "Loader mode"
-    depends on EFI_LOADER
-    default LOADER_PASSIVE
+  prompt "Loader mode"
+  depends on EFI_LOADER
+  default LOADER_PASSIVE
 
 config LOADER_INTERACTIVE
-    bool "Interactive Boot Loader"
-    help
-      Show menu and wait for user input
+  bool "Interactive Boot Loader"
+  help
+    Show menu and wait for user input
 
 config LOADER_PASSIVE
-    bool "Passive Boot Loader"
-    help
-      Accept cmdline from GRUB/Shell
+  bool "Passive Boot Loader"
+  help
+    Accept cmdline from GRUB/Shell
 
 config LOADER_HYBRID
-    bool "Hybrid Mode"
-    help
-      Interactive if no cmdline, else passive
+  bool "Hybrid Mode"
+  help
+    Interactive if no cmdline, else passive
 endchoice
 
 config LOCALVERSION
@@ -68,31 +68,31 @@ endmenu  # General Setup
 menu "Graphics Support"
 
 config GOP_SUPPORT
-        bool "UEFI GOP Support"
-        help
-          Support UEFI GOP
+  bool "UEFI GOP Support"
+  help
+    Support UEFI GOP
 
 config TEXT_TERM_SUPPORT
-        bool "Text Terminal Support"
-        depends on GOP_SUPPORT
-        help
-          This Config Adds Text Terminal System Support
+  bool "Text Terminal Support"
+  depends on GOP_SUPPORT
+  help
+    This Config Adds Text Terminal System Support
 
 endmenu
 
 menu "I/O Drivers"
 
 menuconfig UART_SUPPORT
-        bool "UART Support"
-        help
-          Support UART Serial Support
+  bool "UART Support"
+  help
+    Support UART Serial Support
 
 if UART_SUPPORT
 
 config COM1_UART_SUPPORT
-        bool "Suport UART For Legacy COM1 (qemu default serial)"
-        help
-          Support UART For this chip
+  bool "Suport UART For Legacy COM1 (qemu default serial)"
+  help
+    Support UART For this chip
 
 endif
 
@@ -101,10 +101,10 @@ endmenu
 menu "Printk Configs"
 
 config PRINTK_TIMESTAMP
-        bool "printk timestamp support"
-        help
-          Say Y here to have the printk output with timestamp.
-          This feature needs CPU Clock.
-          If in doubt, say N.
+  bool "printk timestamp support [EXPERIMENTAL]"
+  help
+    Say Y here to have the printk output with timestamp.
+    This feature needs CPU Clock.
+    If in doubt, say N.
 
 endmenu
