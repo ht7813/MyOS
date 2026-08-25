@@ -325,10 +325,111 @@ static CHAR16* show_boot_menu(void) {
 }
 #endif
 
-// 获取命令行参数
+// loader/loader.c
+
+static CHAR16* skip_program_name(CHAR16 *cmdline) {
+    if (!cmdline || *cmdline == '\0') {
+        return cmdline;
+    }
+    
+    // 检查是否包含空格
+    BOOLEAN has_space = FALSE;
+    for (CHAR16 *p = cmdline; *p; p++) {
+        if (*p == L' ' || *p == L'\t') {
+            has_space = TRUE;
+            break;
+        }
+    }
+    
+    // 没有空格 → 可能是：
+    // 1. "bootx64.efi"（只有程序名，没有参数）
+    // 2. "debug"（只有参数，来自 GRUB）
+    if (!has_space) {
+        // 检查是否以 .efi 结尾（不区分大小写）
+        size_t len = StrLen(cmdline);
+        if (len > 4) {
+            // 检查最后 4 个字符是否是 .efi
+            CHAR16 *ext = cmdline + len - 4;
+            if ((ext[0] == L'.' || ext[0] == L'.') &&
+                (ext[1] == L'e' || ext[1] == L'E') &&
+                (ext[2] == L'f' || ext[2] == L'F') &&
+                (ext[3] == L'i' || ext[3] == L'I')) {
+                // 以 .efi 结尾 → 是程序名，没有参数
+                return cmdline + len;
+            }
+        }
+        // 不以 .efi 结尾 → 是参数（来自 GRUB）
+        return cmdline;
+    }
+    
+    // 有空格 → 需要检查第一个 token 是否是程序名
+    CHAR16 *first_token = cmdline;
+    CHAR16 *p = cmdline;
+    
+    // 找到第一个空格
+    while (*p && *p != L' ' && *p != L'\t') {
+        p++;
+    }
+    
+    // 检查第一个 token 是否以 .efi 结尾
+    size_t token_len = p - first_token;
+    if (token_len > 4) {
+        CHAR16 *ext = first_token + token_len - 4;
+        if ((ext[0] == L'.' || ext[0] == L'.') &&
+            (ext[1] == L'e' || ext[1] == L'E') &&
+            (ext[2] == L'f' || ext[2] == L'F') &&
+            (ext[3] == L'i' || ext[3] == L'I')) {
+            // 第一个 token 是程序名 → 跳过它
+            // 跳过空格
+            while (*p && (*p == L' ' || *p == L'\t')) {
+                p++;
+            }
+            return p;
+        }
+    }
+    
+    // 第一个 token 不是程序名 → 可能是参数（来自 GRUB）
+    return cmdline;
+}
+
+
+// 去除首尾空格
+static void trim(CHAR16 *str) {
+    if (!str || *str == '\0') return;
+    
+    // 去除开头空格
+    CHAR16 *start = str;
+    while (*start == L' ' || *start == L'\t') {
+        start++;
+    }
+    
+    // 如果全部是空格
+    if (*start == '\0') {
+        *str = '\0';
+        return;
+    }
+    
+    // 移到开头
+    if (start != str) {
+        CHAR16 *dst = str;
+        while (*start) {
+            *dst++ = *start++;
+        }
+        *dst = '\0';
+    }
+    
+    // 去除结尾空格
+    CHAR16 *end = str + StrLen(str) - 1;
+    while (end > str && (*end == L' ' || *end == L'\t')) {
+        *end = '\0';
+        end--;
+    }
+}
+
 static CHAR16* get_cmdline(EFI_HANDLE ImageHandle) {
     EFI_LOADED_IMAGE_PROTOCOL *LoadedImage = NULL;
     EFI_STATUS Status;
+    static CHAR16 args_buffer[256];
     
     Status = uefi_call_wrapper(BS->HandleProtocol, 3,
                                ImageHandle,
@@ -340,23 +441,16 @@ static CHAR16* get_cmdline(EFI_HANDLE ImageHandle) {
     }
     
     if (LoadedImage->LoadOptionsSize > 0 && LoadedImage->LoadOptions) {
-        CHAR16 *full_cmdline = (CHAR16*)LoadedImage->LoadOptions;
+        CHAR16 *full = (CHAR16*)LoadedImage->LoadOptions;
+        CHAR16 *args = skip_program_name(full);
         
-        // 跳过程序名
-        // "bootx64.efi test" → "test"
-        CHAR16 *args = full_cmdline;
-        
-        // 查找第一个空格
-        while (*args && *args != L' ' && *args != L'\t') {
-            args++;
+        if (args && *args) {
+            // 复制到静态缓冲区
+            StrCpy(args_buffer, args);
+            // 去除首尾空格
+            trim(args_buffer);
+            return args_buffer;
         }
-        
-        // 跳过空格
-        while (*args && (*args == L' ' || *args == L'\t')) {
-            args++;
-        }
-        
-        return args;
     }
     
     return L"";

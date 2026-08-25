@@ -139,7 +139,7 @@ void kernel_main(KernelBootInfo* boot_info) {
             if (count > 15 && !config.nogui) term_print(term, "$ startui\n");
             
             // 简单的延迟
-            for (volatile int i = 0; i < 100000; i++) __asm__ volatile ("pause");
+            for (volatile int i = 0; i < 1000000; i++) ;
         }
     }
     #endif
