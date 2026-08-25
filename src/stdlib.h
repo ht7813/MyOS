@@ -2,6 +2,10 @@
 // Stdlib for kernel internel
 // DO NOT include it to your program
 #pragma once
+
+#ifndef __KERNEL__
+#error This is for kernel internal only
+#endif
 typedef __builtin_va_list va_list;
 #define va_start(v, l)   __builtin_va_start(v, l)
 #define va_arg(v, t)     __builtin_va_arg(v, t)

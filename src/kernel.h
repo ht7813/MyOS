@@ -39,3 +39,7 @@ typedef struct {
 } KernelBootInfo;
 
 typedef void (*KERNEL_ENTRY)(KernelBootInfo*);
+
+#ifdef __KERNEL__
+const char* get_kernel_version(void);
+#endif

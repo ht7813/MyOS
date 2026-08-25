@@ -18,6 +18,11 @@ config EFI_LOADER
 	  This allows booting the kernel from UEFI firmware.
 	  You need GNU-EFI to compile this.
 
+config LOCALVERSION
+	string "Local version - append to kernel release"
+	help
+	  Append an extra string to the end of your kernel version.
+
 config DEBUG_KERNEL
 	bool "Debug Kernel"
 	default n

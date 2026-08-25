@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#ifndef __KERNEL__
+#error This is Kernel Source, DO NOT Compile Directly, Use make instead
+#endif
+
 #include "stdlib.h"
 #include "gop.h"
 #include "gop_text.h"
@@ -8,6 +12,15 @@
 #include "panic.h"
 #include "vm_detect.h"
 #include "cpu_freq.h"
+
+const char* get_kernel_version(void) {
+#ifdef KVERSION
+    return KVERSION;
+#else
+    return "unknown";
+#endif
+}
+
 void kernel_main(KernelBootInfo* boot_info);
 void draw_ui(KernelBootInfo* info);
 void _start(KernelBootInfo* boot_info) {
@@ -33,13 +46,15 @@ void kernel_main(KernelBootInfo* boot_info) {
     // Convert UEFI wide strings to ASCII for printk
     uefi_wstr_to_ascii((const unsigned short*)boot_info->cmdline, cmdline_ascii, sizeof(cmdline_ascii));
     uefi_wstr_to_ascii((const unsigned short*)boot_info->firmware_vendor, vendor_ascii, sizeof(vendor_ascii));
-    printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel 0.1 with cmdline: %s\n", cmdline_ascii);
+    printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel v%s with cmdline: %s\n", get_kernel_version(), cmdline_ascii);
     printk_level(LOGLEVEL_INFO, "Firmware Vendor: %s\n", vendor_ascii);
     printk_level(LOGLEVEL_INFO, "Running on: %s\n", vm_type_to_string(detect_vm_type()));
 #if CONFIG_TEXT_TERM_SUPPORT
     term_print_color(term, "========================================\n", 
                      COLOR_CYAN, COLOR_BLACK);
-    term_print_color(term, "        MyOS Kernel v0.1\n", 
+    char buf[64];
+    snprintf(buf, sizeof(buf), "        MyOS Kernel %s\n", get_kernel_version());
+    term_print_color(term, buf,
                      COLOR_YELLOW, COLOR_BLACK);
     term_print_color(term, "========================================\n\n", 
                      COLOR_CYAN, COLOR_BLACK);

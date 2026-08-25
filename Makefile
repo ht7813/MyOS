@@ -1,4 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
+VERSION = 0
+PATCHLEVEL = 1
+SUBLEVEL = 0
+EXTRAVERSION =
+NAME = Tiny Turtle
 
 ifeq ($(filter output-sync,$(.FEATURES)),)
 $(error GNU Make >= 4.0 is required. Your Make version is $(MAKE_VERSION))
@@ -7,6 +12,7 @@ endif
 $(if $(filter __%, $(MAKECMDGOALS)), \
 	$(error targets prefixed with '__' are only for internal use))
 
+export KERNELVERSION := $(VERSION).$(PATCHLEVEL).$(SUBLEVEL)$(EXTRAVERSION)
 # Output directory
 OUT ?= out/
 
@@ -27,7 +33,6 @@ OBJDUMP=$(CROSS_PREFIX)objdump
 STRIP=$(CROSS_PREFIX)strip
 PYTHON=python
 CPP=cpp
-NASM=nasm
 
 # UEFI specific tools
 export ARCH = $(shell uname -m | sed s,i[3456789]86,ia32,)
@@ -38,28 +43,29 @@ EFICRT0 = $(EFILIB)/crt0-efi-$(ARCH).o
 EFILIBFILE = -lefi -lgnuefi
 
 # Kernel CFLAGS
-CFLAGS := -m64 -ffreestanding -I$(OUT) \
+override CFLAGS := -m64 -ffreestanding -I$(OUT) \
          -Wall -Wextra \
          -fno-stack-protector -fno-pic -fno-pie \
-         -nostdlib -nostdinc -mno-red-zone
+         -nostdlib -nostdinc -mno-red-zone -D__KERNEL__
+EXTRA_CFLAGS ?=
 
 # Loader CFLAGS (UEFI)
-LOADER_CFLAGS := -fno-stack-protector \
+override LOADER_CFLAGS := -fno-stack-protector \
                  -fPIC -mno-red-zone -fshort-wchar \
                  -Wall -Wextra \
                  -I$(srctree)/loader -I$(srctree)/src \
                  $(EFIINCS)
 
 ifeq ($(ARCH),x86_64)
-	LOADER_CFLAGS += -DEFI_FUNCTION_WRAPPER
+	override LOADER_CFLAGS += -DEFI_FUNCTION_WRAPPER
 endif
 
 # Loader LDFLAGS
-LOADER_LDFLAGS := -shared -Bsymbolic -nostdlib -L $(EFILIB) \
+override LOADER_LDFLAGS := -shared -Bsymbolic -nostdlib -L $(EFILIB) \
                   -znocombreloc -T $(EFILIB)/elf_x86_64_efi.lds
 
 # Kernel LDFLAGS
-LDFLAGS := -z max-page-size=0x1000 \
+override LDFLAGS := -z max-page-size=0x1000 \
           --no-warn-rwx-segments
 
 # Source files
@@ -79,16 +85,19 @@ endif
 
 # Default targets
 -include $(KCONFIG_CONFIG)
-EXTRAVERSION=$(CONFIG_LOCALVERSION)
+CONFIG_LOCALVERSION := $(patsubst "%",%,$(CONFIG_LOCALVERSION))
+VERSION := $(KERNELVERSION)$(CONFIG_LOCALVERSION)
+override CFLAGS += -DKVERSION=\"$(VERSION)\"
 ifeq ($(CONFIG_WERROR),y)
-CFLAGS += -Werror
+override CFLAGS += -Werror
 endif
 obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o $(OUT)src/gop_text.o
 obj-$(CONFIG_TEXT_TERM_SUPPORT) += $(OUT)src/text_terminal.o
 obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
 ifeq ($(CONFIG_DEBUG_KERNEL),y)
-CFLAGS += -g
+override CFLAGS += -g
 endif
+override CFLAGS += $(EXTRA_CFLAGS)
 # Targets
 target- :=
 target-m :=
