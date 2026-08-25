@@ -1,5 +1,15 @@
-# src/Kconfig
-mainmenu "MyOS Kernel Config"
+# SPDX-License-Identifier: GPL-2.0-only
+mainmenu "MyOS/$(ARCH) $(KERNELVERSION) Kernel Config"
+
+source "scripts/Kconfig.include"
+
+config GNUEFI_IS_AVAILABLE
+	def_bool $(success,$(srctree)/scripts/check-gnuefi.sh)
+	help
+	  This shows whether a suitable GNU-EFI is available (found).
+
+	  In particular, the Makefile target 'gnuefiavailable' is useful to check
+	  why the GNU-EFI is not being detected.
 
 menu "General Setup"
 
@@ -12,6 +22,7 @@ config WERROR
 
 config EFI_LOADER
 	bool "Build EFI loader"
+	depends on GNUEFI_IS_AVAILABLE
 	default y
 	help
 	  Build the UEFI loader application (loader.efi) alongside the kernel.
