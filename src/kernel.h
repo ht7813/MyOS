@@ -42,4 +42,10 @@ typedef void (*KERNEL_ENTRY)(KernelBootInfo*);
 
 #ifdef __KERNEL__
 const char* get_kernel_version(void);
+typedef struct {
+    int loglevel;
+    int nowait;
+    int nogui;
+    int printk_timestamp;
+} KernelConfig;
 #endif

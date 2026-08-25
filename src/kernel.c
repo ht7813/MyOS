@@ -28,7 +28,57 @@ void _start(KernelBootInfo* boot_info) {
     panic("kernel_main Returned!"); // Shouldn't go here
 }
 static TextTerminal* term;
+static KernelConfig config;
+void parse_cmdline(const char *cmdline) {
+    char *cmdline_copy;
+    char *token;
+    char *saveptr = NULL;
+    char buf[256];
+    
+    // 复制 cmdline（因为 strtok 会修改字符串）
+    strncpy(buf, cmdline, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
+    
+    cmdline_copy = buf;
+    
+    // 用空格分割
+    token = strtok_r(cmdline_copy, " ", &saveptr);
+    while (token != NULL) {
+        // 检查参数
+        if (strcmp(token, "debug") == 0) {
+            config.loglevel = LOGLEVEL_DEBUG;
+        } else if (strcmp(token, "quiet") == 0) {
+            config.loglevel = LOGLEVEL_ERR;
+        } else if (strncmp(token, "loglevel=", 9) == 0) {
+            int level = atoi(token + 9);
+            config.loglevel = level;
+        } else if (strcmp(token, "nowait") == 0) {
+            config.nowait = 1;
+        } else if (strcmp(token, "nogui") == 0) {
+            config.nogui = 1;
+        } else if (strncmp(token, "printk.timestamp=", 17) == 0) {
+            int t = atoi(token + 17);
+            config.printk_timestamp = t;
+        }
+        token = strtok_r(NULL, " ", &saveptr);
+    }
+}
+void default_config(void) {
+    #if CONFIG_DEBUG_KERNEL
+    config.loglevel = LOGLEVEL_DEBUG;
+    #else
+    config.loglevel = LOGLEVEL_INFO;
+    #endif
+    config.nowait = 0;
+    config.nogui = 0;
+    config.printk_timestamp = CONFIG_PRINTK_TIMESTAMP;
+}
+void apply_config(void) {
+    printk_set_level(config.loglevel);
+    printk_timestamp_enable(config.printk_timestamp);
+}
 void kernel_main(KernelBootInfo* boot_info) {
+    default_config();
     cpu_freq_init();
     printk_init();
 #if CONFIG_GOP_SUPPORT
@@ -39,13 +89,14 @@ void kernel_main(KernelBootInfo* boot_info) {
 #endif
     }
 #endif
-    printk_set_level(LOGLEVEL_DEBUG); 
     char cmdline_ascii[256];
     char vendor_ascii[256];
     
     // Convert UEFI wide strings to ASCII for printk
     uefi_wstr_to_ascii((const unsigned short*)boot_info->cmdline, cmdline_ascii, sizeof(cmdline_ascii));
     uefi_wstr_to_ascii((const unsigned short*)boot_info->firmware_vendor, vendor_ascii, sizeof(vendor_ascii));
+    parse_cmdline(cmdline_ascii);
+    apply_config();
     printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel v%s with cmdline: %s\n", get_kernel_version(), cmdline_ascii);
     printk_level(LOGLEVEL_INFO, "Firmware Vendor: %s\n", vendor_ascii);
     printk_level(LOGLEVEL_INFO, "Running on: %s\n", vm_type_to_string(detect_vm_type()));
@@ -78,19 +129,29 @@ void kernel_main(KernelBootInfo* boot_info) {
     unsigned long long tick = 0;
     int count = 0;
     #if CONFIG_TEXT_TERM_SUPPORT
-    while (count <= 15) {
-        tick += 10;
-        term_update_cursor(term, tick);
-        if (tick % 2000 == 0) printk_level(LOGLEVEL_DEBUG, "Count: %d", count++);
-        if (count > 15) term_print(term, "$ startui\n");
-        
-        // 简单的延迟
-        for (volatile int i = 0; i < 100000; i++) __asm__ volatile ("pause");
+    if (config.nowait) {
+        if (!config.nogui) term_print(term, "$ startui\n");
+    } else {
+        while (count <= 15) {
+            tick += 10;
+            term_update_cursor(term, tick);
+            if (tick % 2000 == 0) printk_level(LOGLEVEL_DEBUG, "Count: %d", count++);
+            if (count > 15 && !config.nogui) term_print(term, "$ startui\n");
+            
+            // 简单的延迟
+            for (volatile int i = 0; i < 100000; i++) __asm__ volatile ("pause");
+        }
     }
     #endif
     #if CONFIG_GOP_SUPPORT
-    printk_level(LOGLEVEL_DEBUG, "Drawing UI...");
-    draw_ui(boot_info);
+    if (!config.nogui) {
+        printk_level(LOGLEVEL_DEBUG, "Drawing UI...");
+        draw_ui(boot_info);
+    } else {
+    #endif
+    printk("No GUI Available");
+    #if CONFIG_GOP_SUPPORT
+    }
     #endif
     while(1) __asm__ volatile ("hlt");
 }

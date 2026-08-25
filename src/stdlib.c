@@ -137,12 +137,24 @@ int strcmp(const char *s1, const char *s2) {
 }
 
 int strncmp(const char *s1, const char *s2, size_t n) {
-    while (n-- && *s1 && *s2 && (*s1 == *s2)) {
-        s1++;
-        s2++;
+    size_t i;
+    
+    // 如果 n == 0，返回 0
+    if (n == 0) {
+        return 0;
     }
-    if (n == 0) return 0;
-    return (unsigned char)*s1 - (unsigned char)*s2;
+    
+    // 比较前 n 个字符
+    for (i = 0; i < n; i++) {
+        unsigned char c1 = (unsigned char)s1[i];
+        unsigned char c2 = (unsigned char)s2[i];
+        
+        if (c1 == '\0' || c2 == '\0' || c1 != c2) {
+            return c1 - c2;
+        }
+    }
+    
+    return 0;
 }
 
 char *strcat(char *dest, const char *src) {
@@ -479,4 +491,87 @@ int snprintf(char *buf, size_t size, const char *fmt, ...) {
     va_end(args);
     
     return ret;
+}
+
+// 分割字符串
+char *strtok_r(char *str, const char *delim, char **saveptr) {
+    char *token_start;
+    const char *d;
+    //char *p;
+    
+    if (str == NULL) {
+        str = *saveptr;
+    }
+    
+    if (str == NULL || *str == '\0') {
+        *saveptr = NULL;
+        return NULL;
+    }
+    
+    // 跳过开头的分隔符
+    while (*str) {
+        for (d = delim; *d; d++) {
+            if (*str == *d) break;
+        }
+        if (*d == '\0') break;
+        str++;
+    }
+    
+    if (*str == '\0') {
+        *saveptr = NULL;
+        return NULL;
+    }
+    
+    token_start = str;
+    
+    // 查找 token 的结束位置
+    while (*str) {
+        for (d = delim; *d; d++) {
+            if (*str == *d) break;
+        }
+        if (*d != '\0') break;
+        str++;
+    }
+    
+    if (*str) {
+        *str = '\0';
+        *saveptr = str + 1;
+    } else {
+        *saveptr = NULL;
+    }
+    
+    return token_start;
+}
+
+// 保留旧的 strtok（兼容）
+char *strtok(char *str, const char *delim) {
+    static char *saveptr = NULL;
+    return strtok_r(str, delim, &saveptr);
+}
+
+int atoi(const char *str) {
+    int result = 0;
+    int sign = 1;
+    int i = 0;
+    
+    // 跳过空格
+    while (str[i] == ' ' || str[i] == '\t' || str[i] == '\n') {
+        i++;
+    }
+    
+    // 处理符号
+    if (str[i] == '-') {
+        sign = -1;
+        i++;
+    } else if (str[i] == '+') {
+        i++;
+    }
+    
+    // 转换数字
+    while (str[i] >= '0' && str[i] <= '9') {
+        result = result * 10 + (str[i] - '0');
+        i++;
+    }
+    
+    return sign * result;
 }

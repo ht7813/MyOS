@@ -39,3 +39,6 @@ void utoa(unsigned int n, char *buf, int base);
 void uefi_wstr_to_ascii(const unsigned short *wstr, char *out, size_t max_len);
 int vsnprintf(char *buf, size_t size, const char *fmt, va_list args);
 int snprintf(char *buf, size_t size, const char *fmt, ...);
+char *strtok_r(char *str, const char *delim, char **saveptr);
+char *strtok(char *str, const char *delim);
+int atoi(const char *str);

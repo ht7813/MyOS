@@ -1,88 +1,15 @@
 /* loader/loader.c - UEFI kernel loader using GNU-EFI */
 // SPDX-License-Identifier: GPL-2.0-only
-#include <efi.h>
-#include <efilib.h>
-#include "elf64.h"
-#include "kernel.h"
+#include "core.h"
+#include <autoconf.h>
 
-// 在 loader.c 开头添加
-static void *my_memcpy(void *dest, const void *src, size_t n) {
-  unsigned char *d = (unsigned char *)dest;
-  const unsigned char *s = (const unsigned char *)src;
-
-  if (d == s || n == 0) return dest;
-
-  // 检查重叠
-  if (d > s && d < s + n) {
-    d += n;
-    s += n;
-    while (n--) {
-      *--d = *--s;
-    }
-    return dest;
-  }
-
-  // 8 字节对齐复制
-  if (((uintptr_t)d & 7) == 0 && ((uintptr_t)s & 7) == 0) {
-    uint64_t *d64 = (uint64_t *)d;
-    const uint64_t *s64 = (const uint64_t *)s;
-    while (n >= 8) {
-      *d64++ = *s64++;
-      n -= 8;
-    }
-    d = (unsigned char *)d64;
-    s = (const unsigned char *)s64;
-  }
-
-  // 剩余字节
-  while (n--) {
-    *d++ = *s++;
-  }
-
-  return dest;
-}
-
-static void *my_memset(void *s, int c, size_t n) {
-  unsigned char *p = (unsigned char *)s;
-
-  // 8 字节对齐
-  if (((uintptr_t)p & 7) == 0 && n >= 8) {
-    uint64_t *p64 = (uint64_t *)p;
-    uint64_t val = (uint64_t)(unsigned char)c;
-    val |= val << 8;
-    val |= val << 16;
-    val |= val << 32;
-    while (n >= 8) {
-      *p64++ = val;
-      n -= 8;
-    }
-    p = (unsigned char *)p64;
-  }
-
-  while (n--) {
-    *p++ = (unsigned char)c;
-  }
-
-  return s;
-}
+#ifndef __LOADER__
+#error This is Loader Source, DO NOT Compile it directly. Use make instead.
+#endif
 
 static KernelBootInfo BootInfo __attribute__((aligned(4096)));
 
-static EFI_STATUS LoadELF(VOID *KernelBuffer, UINTN FileSize,
-                          EFI_PHYSICAL_ADDRESS *EntryPoint,
-                          EFI_PHYSICAL_ADDRESS *LoadBase,
-                          UINTN *LoadSize);
-
-#define IS_ELF(Ehdr) \
-((Ehdr)->e_ident[EI_MAG0] == ELFMAG0 && \
-(Ehdr)->e_ident[EI_MAG1] == ELFMAG1 && \
-(Ehdr)->e_ident[EI_MAG2] == ELFMAG2 && \
-(Ehdr)->e_ident[EI_MAG3] == ELFMAG3)
-
-EFI_STATUS
-EFIAPI
-efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
-{
+static EFI_STATUS load_kernel(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable, CHAR16* cmdline) {
   EFI_STATUS Status;
   EFI_FILE_IO_INTERFACE *FileSystem;
   EFI_FILE_HANDLE RootDir;
@@ -99,12 +26,7 @@ efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
   EFI_MEMORY_DESCRIPTOR *MemoryMap;
   UINTN RetryCount = 0;
   const UINTN MAX_RETRIES = 3;
-
-  InitializeLib(ImageHandle, SystemTable);
-
-  Print((CHAR16 *)L"Hello from UEFI Kernel Loader (GNU-EFI)!\n");
-
-  /* 1. Locate Simple File System */
+    /* 1. Locate Simple File System */
   Status = uefi_call_wrapper(BS->LocateProtocol, 3,
                              &FileSystemProtocol, NULL,
                              (VOID**)&FileSystem);
@@ -214,10 +136,16 @@ efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
   }
 
   /* 9. Fill boot info */
-  BootInfo.rsdp = 0;
+  UINT64 rsdp = 0;
+  if (EFI_ERROR(GetRSDP(SystemTable, &rsdp))) {
+      Print(L"ACPI not found, using 0\n");
+  } else {
+      Print(L"ACPI RSDP at 0x%llx\n", rsdp);
+  }
+  BootInfo.rsdp = rsdp;
   BootInfo.firmware_vendor = (unsigned long long)SystemTable->FirmwareVendor;
   BootInfo.firmware_revision = SystemTable->FirmwareRevision;
-  BootInfo.cmdline = (unsigned long long)(CHAR16 *)L"test";
+  BootInfo.cmdline = (unsigned long long)cmdline;
   BootInfo.boot_device = (unsigned long long)ImageHandle;
   BootInfo.kernel_base = LoadBase;
   BootInfo.kernel_size = LoadSize;
@@ -298,146 +226,217 @@ efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
   return EFI_SUCCESS;
 }
 
-static EFI_STATUS LoadELF(VOID *KernelBuffer, UINTN FileSize,
-                          EFI_PHYSICAL_ADDRESS *EntryPoint,
-                          EFI_PHYSICAL_ADDRESS *LoadBase,
-                          UINTN *LoadSize)
-{
-  Elf64_Ehdr *Ehdr = (Elf64_Ehdr *)KernelBuffer;
-  Elf64_Phdr *Phdr;
-  UINTN i;
-  EFI_PHYSICAL_ADDRESS MinAddr = ~0ULL;
-  EFI_PHYSICAL_ADDRESS MaxAddr = 0;
-  //EFI_PHYSICAL_ADDRESS LoadAddr;
-  EFI_STATUS Status;
-  Print((CHAR16 *)L"\n=== ELF Header Debug ===\n");
-  Print((CHAR16 *)L"e_ident: %c%c%c%c\n",
-        Ehdr->e_ident[EI_MAG0], Ehdr->e_ident[EI_MAG1],
-        Ehdr->e_ident[EI_MAG2], Ehdr->e_ident[EI_MAG3]);
-  Print((CHAR16 *)L"e_type: %d (expected 2 for ET_EXEC)\n", Ehdr->e_type);
-  Print((CHAR16 *)L"e_machine: %d (expected 62 for x86_64)\n", Ehdr->e_machine);
-  Print((CHAR16 *)L"e_version: %d\n", Ehdr->e_version);
-  Print((CHAR16 *)L"e_entry: 0x%llx\n", (unsigned long long)Ehdr->e_entry);
-  Print((CHAR16 *)L"e_phoff: 0x%llx\n", (unsigned long long)Ehdr->e_phoff);
-  Print((CHAR16 *)L"e_phnum: %d\n", Ehdr->e_phnum);
-  Print((CHAR16 *)L"e_phentsize: %d\n", Ehdr->e_phentsize);
-  Print((CHAR16 *)L"e_ehsize: %d\n", Ehdr->e_ehsize);
-  Print((CHAR16 *)L"========================\n\n");
+#if CONFIG_LOADER_INTERACTIVE || CONFIG_LOADER_HYBRID
 
-  if (FileSize < sizeof(Elf64_Ehdr)) {
-    Print((CHAR16 *)L"Error: File too small for ELF header\n");
-    return EFI_UNSUPPORTED;
-  }
-
-  if (!IS_ELF(Ehdr)) {
-    Print((CHAR16 *)L"Error: Invalid ELF magic\n");
-    return EFI_UNSUPPORTED;
-  }
-
-  if (Ehdr->e_ident[EI_CLASS] != ELFCLASS64) {
-    Print((CHAR16 *)L"Error: Not a 64-bit ELF\n");
-    return EFI_UNSUPPORTED;
-  }
-
-  if (Ehdr->e_type != ET_EXEC && Ehdr->e_type != ET_DYN) {
-    Print((CHAR16 *)L"Error: Not an executable (type=%d)\n", Ehdr->e_type);
-    return EFI_UNSUPPORTED;
-  }
-
-  if (Ehdr->e_phoff + Ehdr->e_phnum * Ehdr->e_phentsize > FileSize) {
-    Print((CHAR16 *)L"Error: Program headers out of bounds\n");
-    return EFI_UNSUPPORTED;
-  }
-
-  Phdr = (Elf64_Phdr *)((UINT8 *)KernelBuffer + Ehdr->e_phoff);
-  for (i = 0; i < Ehdr->e_phnum; i++) {
-    if (Phdr[i].p_type == PT_LOAD) {
-      EFI_PHYSICAL_ADDRESS SegStart = Phdr[i].p_paddr;
-      EFI_PHYSICAL_ADDRESS SegEnd = SegStart + Phdr[i].p_memsz;
-      if (SegStart < MinAddr) MinAddr = SegStart;
-      if (SegEnd > MaxAddr) MaxAddr = SegEnd;
+// 等待任意键
+static void wait_for_any_key(void) {
+    EFI_INPUT_KEY key;
+    while (1) {
+        uefi_call_wrapper(ST->ConIn->ReadKeyStroke, 2, ST->ConIn, &key);
+        if (key.UnicodeChar != 0 || key.ScanCode != 0) {
+            return;
+        }
     }
-  }
+}
 
-  if (MinAddr == ~0ULL) {
-    Print((CHAR16 *)L"Error: No loadable segments found\n");
-    return EFI_UNSUPPORTED;
-  }
+static CHAR16* show_boot_menu(void) {
+    CHAR16 *choices[] = {
+        L"1. Boot MyOS (Normal)",
+        L"2. Boot MyOS (Debug)",
+        L"3. Boot MyOS (Quiet)",
+        L"4. Boot MyOS (No Wait Countdown)",
+        L"5. Boot MyOS (No GUI)",
+        L"6. Exit"
+    };
+    UINTN num_choices = sizeof(choices) / sizeof(choices[0]);
+    EFI_INPUT_KEY key;
+    CHAR16 input[4] = {0};
+    UINTN index = 0;
+    
+    while (1) {
+        // 清屏
+        Print(L"\n");
+        Print(L"========================================\n");
+        Print(L"        MyOS Boot Loader v1.0\n");
+        Print(L"========================================\n");
+        for (UINTN i = 0; i < num_choices; i++) {
+            Print(L"  %s\n", choices[i]);
+        }
+        Print(L"========================================\n");
+        Print(L"Enter choice (1-%d): ", num_choices);
+        
+        // 等待输入
+        index = 0;
+        while (1) {
+            uefi_call_wrapper(ST->ConIn->ReadKeyStroke, 2, ST->ConIn, &key);
+            
+            // 数字键 0-9
+            if (key.UnicodeChar >= L'0' && key.UnicodeChar <= L'9') {
+                Print(L"%c", key.UnicodeChar);
+                input[index++] = key.UnicodeChar;
+                input[index] = L'\0';
+            }
+            // 回车键（确认）
+            else if (key.UnicodeChar == L'\r') {
+                Print(L"\n");
+                break;
+            }
+            // 退格键（删除）
+            else if (key.UnicodeChar == L'\b' && index > 0) {
+                Print(L"\b \b");
+                index--;
+                input[index] = L'\0';
+            }
+            // 超时或无效按键 → 重新显示菜单
+            else {
+                // 忽略无效按键
+            }
+        }
+        
+        // 解析输入
+        if (index == 0) {
+            // 直接回车 → 默认选择 1
+            Print(L"Using default (Normal)\n");
+            return L"normal";
+        }
+        
+        UINTN choice = input[0] - L'0';
+        
+        // 检查选择是否有效
+        if (choice >= 1 && choice <= num_choices) {
+            switch (choice) {
+                case 1: return L"normal";
+                case 2: return L"debug";
+                case 3: return L"quiet";
+                case 4: return L"nowait";
+                case 5: return L"nogui";
+                case 6:
+                    Print(L"Exiting...\n");
+                    return NULL;
+                default:
+                    return L"normal";
+            }
+        } else {
+            Print(L"Invalid choice: %d. Press any key to retry...\n", choice);
+            wait_for_any_key();
+            // 继续循环，重新显示菜单
+        }
+    }
+}
+#endif
 
-  // 对齐到页边界
-  MinAddr = MinAddr & ~(EFI_PHYSICAL_ADDRESS)0xFFF;
-  MaxAddr = (MaxAddr + 0xFFF) & ~(EFI_PHYSICAL_ADDRESS)0xFFF;
+// 获取命令行参数
+static CHAR16* get_cmdline(EFI_HANDLE ImageHandle) {
+    EFI_LOADED_IMAGE_PROTOCOL *LoadedImage = NULL;
+    EFI_STATUS Status;
+    
+    Status = uefi_call_wrapper(BS->HandleProtocol, 3,
+                               ImageHandle,
+                               &LoadedImageProtocol,
+                               (VOID**)&LoadedImage);
+    
+    if (EFI_ERROR(Status) || !LoadedImage) {
+        return L"";
+    }
+    
+    if (LoadedImage->LoadOptionsSize > 0 && LoadedImage->LoadOptions) {
+        CHAR16 *full_cmdline = (CHAR16*)LoadedImage->LoadOptions;
+        
+        // 跳过程序名
+        // "bootx64.efi test" → "test"
+        CHAR16 *args = full_cmdline;
+        
+        // 查找第一个空格
+        while (*args && *args != L' ' && *args != L'\t') {
+            args++;
+        }
+        
+        // 跳过空格
+        while (*args && (*args == L' ' || *args == L'\t')) {
+            args++;
+        }
+        
+        return args;
+    }
+    
+    return L"";
+}
 
-  Print((CHAR16 *)L"ELF physical range: 0x%llx - 0x%llx (size: 0x%x)\n",
-        (unsigned long long)MinAddr, (unsigned long long)MaxAddr,
-        (UINTN)(MaxAddr - MinAddr));
+// 主入口
+EFI_STATUS
+EFIAPI
+efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable) {
+    EFI_STATUS Status;
+    CHAR16 *cmdline = NULL;
+    
+    // 1. 初始化
+    InitializeLib(ImageHandle, SystemTable);
+    Print(L"Hello from MyOS EFI Loader!\n");
+    
+    // 2. 获取外部传入的 cmdline（如果有）
+    CHAR16 *external_cmdline = get_cmdline(ImageHandle);
+    BOOLEAN has_external_cmdline = (StrLen(external_cmdline) > 0);
+    
+    if (has_external_cmdline) {
+        Print(L"External cmdline: '%s'\n", external_cmdline);
+    }
+    
+    // 3. 根据配置决定行为
+#if CONFIG_LOADER_INTERACTIVE
+    // ============ 纯交互模式 ============
+    Print(L"Mode: Interactive (Menu)\n");
+    cmdline = show_boot_menu();
+    if (cmdline == NULL) {
+        Print(L"User exited boot menu. Halting.\n");
+        return EFI_ABORTED;
+    }
+    
+#elif CONFIG_LOADER_HYBRID
+    // ============ 混合模式 ============
+    Print(L"Mode: Hybrid (Cmdline or Menu)\n");
+    
+    if (has_external_cmdline) {
+        // 有外部参数 → 被动模式
+        Print(L"Using external cmdline: '%s'\n", external_cmdline);
+        cmdline = external_cmdline;
+    } else {
+        // 无外部参数 → 交互模式
+        Print(L"No external cmdline found. Showing menu...\n");
+        cmdline = show_boot_menu();
+        if (cmdline == NULL) {
+            Print(L"User exited boot menu. Halting.\n");
+            return EFI_ABORTED;
+        }
+    }
+    
+#elif CONFIG_LOADER_PASSIVE
+    // ============ 纯被动模式 ============
+    Print(L"Mode: Passive (Accept cmdline)\n");
+    
+    if (has_external_cmdline) {
+        cmdline = external_cmdline;
+    } else {
+        // 没有外部参数，使用默认
+        Print(L"No external cmdline. Using default.\n");
+        cmdline = L"normal";
+    }
+    Print(L"Using cmdline: '%s'\n", cmdline);
+    
+#else
+    // ============ 未定义模式 ============
+    #error "No loader mode defined! Set CONFIG_LOADER_INTERACTIVE, CONFIG_LOADER_HYBRID, or CONFIG_LOADER_PASSIVE"
+#endif
 
-  // 2. 确保物理地址可用（MapVirtToPhys 的 UEFI 等价）
-  // 尝试分配这些物理地址
-  UINTN PageCount = EFI_SIZE_TO_PAGES((UINTN)(MaxAddr - MinAddr));
-  EFI_PHYSICAL_ADDRESS AllocAddr = MinAddr;
-
-  Status = uefi_call_wrapper(BS->AllocatePages, 4,
-                             AllocateAddress, EfiLoaderData,
-                             PageCount, &AllocAddr);
-
-  if (EFI_ERROR(Status)) {
-    Print((CHAR16 *)L"Warning: Cannot use physical address 0x%llx, "
-    L"will use allocated address\n", (unsigned long long)MinAddr);
-
-    // 如果物理地址不可用，使用任意地址
-    AllocAddr = 0;
-    Status = uefi_call_wrapper(BS->AllocatePages, 4,
-                               AllocateAnyPages, EfiLoaderData,
-                               PageCount, &AllocAddr);
+    // 4. 加载内核
+    Print(L"Loading kernel with cmdline: '%s'\n", cmdline);
+    Status = load_kernel(ImageHandle, SystemTable, cmdline);
+    
     if (EFI_ERROR(Status)) {
-      Print((CHAR16 *)L"Error: AllocatePages failed! Status=%r\n", Status);
-      return Status;
+        Print(L"Failed to load kernel! Status=%r\n", Status);
+        return Status;
     }
-    Print((CHAR16 *)L"Allocated at 0x%llx instead\n", (unsigned long long)AllocAddr);
-
-    // 注意：如果地址变了，需要调整入口点
-    *EntryPoint = Ehdr->e_entry + (AllocAddr - MinAddr);
-  } else {
-    *EntryPoint = Ehdr->e_entry;
-  }
-
-  *LoadBase = AllocAddr;
-  *LoadSize = (UINTN)(MaxAddr - MinAddr);
-
-  // 3. 清零目标内存
-  Print((CHAR16 *)L"Zeroing memory at 0x%llx, size 0x%x\n",
-        (unsigned long long)AllocAddr, (UINTN)(MaxAddr - MinAddr));
-
-  // 使用自己的 memset（避免 GNU-EFI 的 bug）
-  my_memset((VOID *)(UINTN)AllocAddr, 0, (UINTN)(MaxAddr - MinAddr));
-
-  // 4. 复制各个段到它们应该在的位置
-  Phdr = (Elf64_Phdr *)((UINT8 *)KernelBuffer + Ehdr->e_phoff);
-  for (i = 0; i < Ehdr->e_phnum; i++) {
-    if (Phdr[i].p_type == PT_LOAD) {
-      // 计算目标地址：加载基址 + (段物理地址 - 最小物理地址)
-      UINTN Offset = (UINTN)(Phdr[i].p_paddr - MinAddr);
-      VOID *Dest = (VOID *)((UINTN)AllocAddr + Offset);
-      VOID *Src = (VOID *)((UINTN)KernelBuffer + Phdr[i].p_offset);
-      UINTN CopySize = (UINTN)Phdr[i].p_filesz;
-
-      Print((CHAR16 *)L"Segment %d: paddr=0x%llx, dest=0x%p, src=0x%p, size=0x%x\n",
-            i, (unsigned long long)Phdr[i].p_paddr, Dest, Src, CopySize);
-
-      if (CopySize > 0) {
-        // 使用自己的 memcpy
-        my_memcpy(Dest, Src, CopySize);
-      }
-      // BSS 部分已经由上面的 memset 清零
-    }
-  }
-
-  Print((CHAR16 *)L"=== Load Result ===\n");
-  Print((CHAR16 *)L"EntryPoint: 0x%llx\n", (unsigned long long)*EntryPoint);
-  Print((CHAR16 *)L"LoadBase: 0x%llx\n", (unsigned long long)*LoadBase);
-  Print((CHAR16 *)L"LoadSize: 0x%x\n", (UINTN)*LoadSize);
-  Print((CHAR16 *)L"==================\n");
-
-  return EFI_SUCCESS;
+    
+    // 5. 不应该到达这里（load_kernel 不会返回）
+    Print(L"ERROR: load_kernel returned!\n");
+    return EFI_ABORTED;
 }

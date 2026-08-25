@@ -18,6 +18,27 @@ config EFI_LOADER
 	  This allows booting the kernel from UEFI firmware.
 	  You need GNU-EFI to compile this.
 
+choice
+    prompt "Loader mode"
+    depends on EFI_LOADER
+    default LOADER_PASSIVE
+
+config LOADER_INTERACTIVE
+    bool "Interactive Boot Loader"
+    help
+      Show menu and wait for user input
+
+config LOADER_PASSIVE
+    bool "Passive Boot Loader"
+    help
+      Accept cmdline from GRUB/Shell
+
+config LOADER_HYBRID
+    bool "Hybrid Mode"
+    help
+      Interactive if no cmdline, else passive
+endchoice
+
 config LOCALVERSION
 	string "Local version - append to kernel release"
 	help

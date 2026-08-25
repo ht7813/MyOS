@@ -52,8 +52,8 @@ EXTRA_CFLAGS ?=
 # Loader CFLAGS (UEFI)
 override LOADER_CFLAGS := -fno-stack-protector \
                  -fPIC -mno-red-zone -fshort-wchar \
-                 -Wall -Wextra \
-                 -I$(srctree)/loader -I$(srctree)/src \
+                 -Wall -Wextra -D__LOADER__ \
+                 -I$(srctree)/loader -I$(srctree)/src -I$(OUT) \
                  $(EFIINCS)
 
 ifeq ($(ARCH),x86_64)
@@ -127,7 +127,7 @@ $(OUT)%.nasm.o: %.asm $(OUT)autoconf.h
 ################ Loader build rules
 
 # Loader object files
-LOADER_OBJS := $(OUT)loader/loader.o
+LOADER_OBJS := $(OUT)loader/loader.o $(OUT)loader/core.o
 
 gnuefiavailable:
 	$(Q)$(srctree)/scripts/check-gnuefi.sh
@@ -157,10 +157,6 @@ $(OUT)loader/%.o: loader/%.c $(OUT)autoconf.h
 	$(Q)mkdir -p $(OUT)loader
 	$(Q)$(CC) $(LOADER_CFLAGS) -MMD -MP -c $< -o $@
 
-# Create loader dependencies
-LOADER_DEPS := $(OUT)loader/loader.o.d
--include $(LOADER_DEPS)
-
 ################ Kernel build rules
 
 $(OUT)kernel.elf.unstripped: src/linker.ld $(obj-y)
@@ -187,6 +183,8 @@ $(KCONFIG_CONFIG): src/Kconfig ; $(call do-kconfig, olddefconfig)
 help:
 	@echo "Main Targets: "
 	@echo "  all             - Build All Targets"
+	@echo "  loader          - Build EFI Loader"
+	@echo "  kernel          - Build Kernel"
 	@echo "  clean           - Clean Build Objects"
 	@echo "  loader-clean    - Clean Build Objects (Loader only)"
 	@echo "  distclean       - Clean Build Objects (With configs)"
@@ -204,5 +202,17 @@ loader-clean:
 
 distclean: clean
 	$(Q)rm -f .config .config.old
+
+################ Help rules
+
+ifeq ($(CONFIG_EFI_LOADER),y)
+loader: $(OUT)loader.efi
+else
+loader: 
+	@echo "Error: CONFIG_EFI_LOADER is not enabled. Cannot Compile EFI Loader"
+	@false
+endif
+kernel: $(OUT)kernel.elf
+.PHONY: loader kernel
 
 -include $(OUT)*.d $(patsubst %,$(OUT)%/*.d,$(DIRS))
