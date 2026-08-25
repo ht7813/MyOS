@@ -1,6 +1,7 @@
 // panic.c
 #include "panic.h"
 #include "printk.h"
+#include <autoconf.h>
 
 // ============ 全局状态 ============
 static int panic_in_progress = 0;
@@ -35,16 +36,18 @@ void panic(const char *fmt, ...) {
     printk("System halted. Press reset to restart.\n");
     
     // 6. 确保输出完成（小延迟）
-    for (int i = 0; i < 100000; i++) {
-        __asm__("pause");
+    for (volatile int i = 0; i < 100000; i++) {
+        __asm__ volatile ("pause");
     }
     
     // 7. 触发调试器断点（如果连接了 GDB）
-    __asm__("int3");
+#if CONFIG_DEBUG_KERNEL
+    __asm__ volatile ("int3");
+#endif
     
     // 8. 彻底停止
-    __asm__("cli");
+    __asm__ volatile ("cli");
     while(1) {
-        __asm__("hlt");
+        __asm__ volatile ("hlt");
     }
 }

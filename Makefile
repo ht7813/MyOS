@@ -63,7 +63,7 @@ LDFLAGS := -z max-page-size=0x1000 \
           --no-warn-rwx-segments
 
 # Source files
-DIRS := src src/uart
+DIRS := src src/uart loader
 obj- :=
 obj-n :=
 obj-m :=

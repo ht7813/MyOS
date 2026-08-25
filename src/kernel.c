@@ -12,7 +12,7 @@ void kernel_main(KernelBootInfo* boot_info);
 void draw_ui(KernelBootInfo* info);
 void _start(KernelBootInfo* boot_info) {
     kernel_main(boot_info); // Start Kernel
-    __asm__("int3"); // Shouldn't go here
+    panic("kernel_main Returned!"); // Shouldn't go here
 }
 static TextTerminal* term;
 void kernel_main(KernelBootInfo* boot_info) {
@@ -70,14 +70,14 @@ void kernel_main(KernelBootInfo* boot_info) {
         if (count > 15) term_print(term, "$ startui\n");
         
         // 简单的延迟
-        for (volatile int i = 0; i < 1000000; i++);
+        for (volatile int i = 0; i < 100000; i++) __asm__ volatile ("pause");
     }
     #endif
     #if CONFIG_GOP_SUPPORT
     printk_level(LOGLEVEL_DEBUG, "Drawing UI...");
     draw_ui(boot_info);
     #endif
-    while(1) __asm__("hlt");
+    while(1) __asm__ volatile ("hlt");
 }
 #if CONFIG_GOP_SUPPORT
 // Placeholder
@@ -85,8 +85,6 @@ void draw_ui(KernelBootInfo* info) {
     if (info->fb.base == (unsigned long long)NULL) {
         panic("GOP not initialized! Cannot continue!");
     }
-    printk_init_textterm(NULL); // No Printk Text Term
-
     // 背景色
     gop_fill_screen(info, 0x00103060);
 
@@ -124,7 +122,9 @@ void draw_ui(KernelBootInfo* info) {
     gop_print(info, 20, 120, freq_str, 0x0000FF00, 0x00000000);
 
     // 虚拟机信息
-    vm_type_t vm = detect_vm_type();
+    printk_init_textterm(NULL);
+    vm_type_t vm = detect_vm_type(); // Will use printk
+    printk_init_textterm(term);
     const char* vm_name = vm_type_to_string(vm);
     char vm_str[64];
     snprintf(vm_str, 64, "Running on: %s", vm_name);
@@ -133,18 +133,14 @@ void draw_ui(KernelBootInfo* info) {
     // 系统信息
     gop_print(info, 20, 160, "System Information:", 0x00FFFF00, 0x00000000);
 
-    char mem_str[64];
-    snprintf(mem_str, 64, "Memory: %u MB", (unsigned int)(info->memmap_size * info->memmap_desc_size / 1024 / 1024));
-    gop_print(info, 30, 180, mem_str, 0x00CCCCCC, 0x00000000);
-
     char res_str[64];
     snprintf(res_str, 64, "Display: %ux%u", info->fb.width, info->fb.height);
-    gop_print(info, 30, 200, res_str, 0x00CCCCCC, 0x00000000);
+    gop_print(info, 30, 180, res_str, 0x00CCCCCC, 0x00000000);
 
     // 彩色渐变条
     for (int i = 0; i < 50; i++) {
         unsigned int color = 0x0000FF + (i * 0x000200);
-        gop_draw_rect(info, 200 + i * 4, 60, 3, 20, color);
+        gop_draw_rect(info, 200 + i * 4, 75, 3, 20, color);
     }
 
     // 底部按钮（带文字）
@@ -156,7 +152,7 @@ void draw_ui(KernelBootInfo* info) {
 
     // 右下角系统信息
     gop_draw_rect(info, info->fb.width - 80, 6, 60, 18, 0x00FF8800);
-    gop_print(info, info->fb.width - 75, 10, "MyOS", 0x00FFFFFF, 0x00FF8800);
+    gop_print(info, info->fb.width - 75, 8, "MyOS", 0x00FFFFFF, 0x00FF8800);
 
     // 底部状态栏
     gop_draw_rect(info, 0, info->fb.height - 30, info->fb.width, 30, 0x00303030);
