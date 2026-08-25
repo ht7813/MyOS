@@ -98,7 +98,7 @@ $(simple-targets): $(obj_dir)/conf
 silentoldconfig: $(obj)/conf
 	$(call kecho,GEN,out/autoconf.h)
 	$(Q)mkdir -p include/config include/generated
-	$(Q)$< -s --oldconfig $(Kconfig)
+	$(Q)$< --syncconfig $(Kconfig)
 
 # ===========================================================================
 # 编译规则
