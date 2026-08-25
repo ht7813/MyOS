@@ -59,7 +59,7 @@ void kernel_main(KernelBootInfo* boot_info) {
 #endif
     printk_level(LOGLEVEL_DEBUG, "Your cpu freq: %lu", get_cpu_freq());
 
-    __asm__("cli");
+    __asm__ volatile ("cli");
     unsigned long long tick = 0;
     int count = 0;
     #if CONFIG_TEXT_TERM_SUPPORT
