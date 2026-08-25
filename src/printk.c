@@ -34,7 +34,7 @@ static unsigned long long get_timestamp_ms(void) {
 // ============ 格式化输出（内部函数） ============
 static void printk_putc(char c) {
     // 使用你的 uart_putc（内联汇编版本）
-    #ifdef CONFIG_COM1_UART_SUPPORT
+    #ifdef CONFIG_UART_SUPPORT
     uart_putc(c);
     #endif
     #ifdef CONFIG_TEXT_TERM_SUPPORT
