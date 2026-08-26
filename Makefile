@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 VERSION = 0
-PATCHLEVEL = 1
+PATCHLEVEL = 2
 SUBLEVEL = 0
 EXTRAVERSION =
-NAME = Tiny Turtle
+NAME = Tapping Turtle
 
 ifeq ($(filter output-sync,$(.FEATURES)),)
 $(error GNU Make >= 4.0 is required. Your Make version is $(MAKE_VERSION))
