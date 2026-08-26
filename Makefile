@@ -58,6 +58,8 @@ override LOADER_CFLAGS := -fno-stack-protector \
 
 ifeq ($(ARCH),x86_64)
 	override LOADER_CFLAGS += -DEFI_FUNCTION_WRAPPER
+else
+	$(error Current only x86_64 is supported)
 endif
 
 # Loader LDFLAGS
@@ -69,11 +71,12 @@ override LDFLAGS := -z max-page-size=0x1000 \
           --no-warn-rwx-segments
 
 # Source files
-DIRS := src src/uart loader
+DIRS := src src/uart loader src/interrupt
 obj- :=
 obj-n :=
 obj-m :=
-obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o $(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o
+obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o \
+		$(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V
@@ -95,6 +98,7 @@ obj-$(CONFIG_GOP_SUPPORT) += $(OUT)src/gop.o $(OUT)src/gop_text.o
 obj-$(CONFIG_TEXT_TERM_SUPPORT) += $(OUT)src/text_terminal.o
 obj-$(CONFIG_UART_SUPPORT) += $(OUT)src/uart/uart.o
 obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
+obj-$(CONFIG_PS2_KEYBOARD) += $(OUT)src/ps2.o
 ifeq ($(CONFIG_DEBUG_KERNEL),y)
 override CFLAGS += -g
 endif
@@ -121,9 +125,9 @@ $(OUT)%.o: %.c $(OUT)autoconf.h
 	$(call kecho,CC,$@)
 	$(Q)$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
-$(OUT)%.nasm.o: %.asm $(OUT)autoconf.h
-	$(call kecho,NASM,$@)
-	$(Q)$(NASM) -f elf64 $< -o $@
+$(OUT)%.asm.o: %.S $(OUT)autoconf.h
+	$(call kecho,AS,$@)
+	$(Q)$(AS) $< -o $@
 
 ################ Loader build rules
 

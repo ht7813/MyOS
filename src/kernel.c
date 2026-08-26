@@ -12,6 +12,7 @@
 #include "panic.h"
 #include "vm_detect.h"
 #include "cpu_freq.h"
+#include "ps2.h"
 
 const char* get_kernel_version(void) {
 #ifdef KVERSION
@@ -104,6 +105,9 @@ void kernel_main(KernelBootInfo* boot_info) {
     printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel v%s with cmdline: %s\n", get_kernel_version(), cmdline_ascii);
     printk_level(LOGLEVEL_INFO, "Firmware Vendor: %s\n", vendor_ascii);
     printk_level(LOGLEVEL_INFO, "Running on: %s\n", vm_type_to_string(detect_vm_type()));
+#ifdef CONFIG_PS2_KEYBOARD
+    ps2_init();
+#endif
 #ifdef CONFIG_TEXT_TERM_SUPPORT
     term_print_color(term, "========================================\n", 
                      COLOR_CYAN, COLOR_BLACK);
@@ -137,13 +141,13 @@ void kernel_main(KernelBootInfo* boot_info) {
         if (!config.nogui) term_print(term, "$ startui\n");
     } else {
         while (count <= 15) {
-            tick += 10;
+            tick += 150;
             term_update_cursor(term, tick);
             if (tick % 2000 == 0) printk_level(LOGLEVEL_DEBUG, "Count: %d", count++);
             if (count > 15 && !config.nogui) term_print(term, "$ startui\n");
             
             // 简单的延迟
-            for (volatile int i = 0; i < 1000000; i++) ;
+            sleep(100);
         }
     }
     #endif
@@ -157,7 +161,24 @@ void kernel_main(KernelBootInfo* boot_info) {
     #ifdef CONFIG_GOP_SUPPORT
     }
     #endif
+    #ifdef CONFIG_TEXT_TERM_SUPPORT
+    tick = 0;
+    while (1) {
+        tick += 15;
+        term_update_cursor(term, tick);
+        // 简单的延迟
+        #ifdef CONFIG_PS2_KEYBOARD
+        if (ps2_poll_has_key()) {
+            char key = ps2_scancode_to_ascii(ps2_poll_read());
+            if (key != 0) term_putchar(term, key);
+            //printk("poll: 0x%x\n", ps2_poll_read());
+        }
+        #endif
+        sleep(20);
+    }
+    #else
     while(1) __asm__ volatile ("hlt");
+    #endif
 }
 #ifdef CONFIG_GOP_SUPPORT
 // Placeholder
@@ -216,6 +237,9 @@ void draw_ui(KernelBootInfo* info) {
     char res_str[64];
     snprintf(res_str, 64, "Display: %ux%u", info->fb.width, info->fb.height);
     gop_print(info, 30, 180, res_str, 0x00CCCCCC, 0x00000000);
+#ifdef CONFIG_TEXT_TERM_SUPPORT
+    term_set_cursor(term, 4, 20);
+#endif
 
     // 彩色渐变条
     for (int i = 0; i < 50; i++) {

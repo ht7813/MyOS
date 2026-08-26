@@ -3,22 +3,61 @@ mainmenu "MyOS/$(ARCH) $(KERNELVERSION) Kernel Config"
 
 source "scripts/Kconfig.include"
 
+# ===========================================================================
+# Toolchain Detection
+# ===========================================================================
+
 config GNUEFI_IS_AVAILABLE
 	def_bool $(success,$(srctree)/scripts/check-gnuefi.sh)
 	help
-	  This shows whether a suitable GNU-EFI is available (found).
+	  This option is automatically set if a suitable GNU-EFI installation
+	  is detected on the system.
+	  
+	  GNU-EFI is required to build the UEFI loader (loader.efi).
+	  
+	  To check why GNU-EFI is not being detected, run:
+	    make gnuefiavailable
+	  
+	  If you see this option as 'n', install GNU-EFI:
+	    Debian/Ubuntu: sudo apt-get install gnu-efi
+	    Arch Linux:   sudo pacman -S gnu-efi
+	    Fedora:       sudo dnf install gnu-efi gnu-efi-devel
 
-	  In particular, the Makefile target 'gnuefiavailable' is useful to check
-	  why the GNU-EFI is not being detected.
+# ===========================================================================
+# General Setup
+# ===========================================================================
 
 menu "General Setup"
 
 config WERROR
-  bool "Compile the kernel with warnings as errors"
-  help
-    Say Y here to have the kernel compile with -Werror flag.
-    This will turn warnings into errors during compilation.
-    If in doubt, say N.
+	bool "Compile the kernel with warnings as errors"
+	default n
+	help
+	  Say Y here to compile the kernel with the -Werror flag.
+	  This will turn all compiler warnings into errors, ensuring
+	  that no warnings are ignored during development.
+	  
+	  Useful for maintaining code quality, but may cause build
+	  failures if the compiler emits warnings.
+	  
+	  If in doubt, say N.
+
+config EXPERIMENTAL
+	bool "Enable experimental features"
+	default n
+	help
+	  Say Y here to enable experimental and unstable features.
+	  
+	  Experimental features are:
+	    - Under active development
+	    - May not work correctly
+	    - May cause system instability
+	    - Are not recommended for production use
+	  
+	  Only enable this if you are testing new features
+	  and understand the risks.
+	  
+	  If in doubt, say N.
 
 config EFI_LOADER
 	bool "Build EFI loader"
@@ -26,85 +65,256 @@ config EFI_LOADER
 	default y
 	help
 	  Build the UEFI loader application (loader.efi) alongside the kernel.
-	  This allows booting the kernel from UEFI firmware.
-	  You need GNU-EFI to compile this.
+	  
+	  The loader is responsible for:
+	    - Initializing UEFI boot services
+	    - Loading the kernel ELF image
+	    - Passing command line arguments
+	    - Exiting boot services
+	    - Jumping to the kernel entry point
+	  
+	  This option requires GNU-EFI development libraries.
+	  
+	  If unsure, say Y if you have GNU-EFI installed.
 
 choice
-  prompt "Loader mode"
-  depends on EFI_LOADER
-  default LOADER_PASSIVE
+	prompt "Loader mode"
+	depends on EFI_LOADER
+	default LOADER_PASSIVE
+	help
+	  Select the behavior of the EFI loader when booting.
 
 config LOADER_INTERACTIVE
-  bool "Interactive Boot Loader"
-  help
-    Show menu and wait for user input
+	bool "Interactive Boot Loader"
+	help
+	  The loader will display a boot menu and wait for user input
+	  before booting the kernel.
+	  
+	  Suitable for:
+	    - Standalone boot
+	    - Multi-boot setups
+	    - User interaction
 
 config LOADER_PASSIVE
-  bool "Passive Boot Loader"
-  help
-    Accept cmdline from GRUB/Shell
+	bool "Passive Boot Loader"
+	help
+	  The loader will accept command line arguments from external
+	  bootloaders (GRUB, UEFI Shell) and boot automatically.
+	  
+	  Suitable for:
+	    - Integration with GRUB
+	    - Scripted boot
+	    - Headless systems
 
 config LOADER_HYBRID
-  bool "Hybrid Mode"
-  help
-    Interactive if no cmdline, else passive
+	bool "Hybrid Mode"
+	help
+	  The loader will use passive mode if command line arguments
+	  are provided, otherwise it will fall back to interactive mode.
+	  
+	  Suitable for:
+	    - Maximum flexibility
+	    - Both interactive and scripted boot
+	    - General purpose use
+
 endchoice
 
 config LOCALVERSION
 	string "Local version - append to kernel release"
+	default ""
 	help
 	  Append an extra string to the end of your kernel version.
+	  
+	  This string will be appended to the kernel version and
+	  will appear in:
+	    - uname -a output
+	    - kernel version string
+	    - build information
+	  
+	  Example:
+	    "-myos"    → 0.1.0-myos
+	    "-debug"   → 0.1.0-debug
+	    "-custom"  → 0.1.0-custom
+	  
+	  Leave empty for no suffix.
 
 config DEBUG_KERNEL
 	bool "Debug Kernel"
 	default n
 	help
-	  Build a kernel with debug_info
-	  This is helpful on debugging
-	  Debug info only in kernel.elf.unstripped
+	  Build the kernel with debug information.
+	  
+	  When enabled:
+	    - Compiler adds -g3 debug symbols
+	    - Generates kernel.elf.unstripped with full debug info
+	    - GDB can display source code and symbols during debugging
+	    - Kernel size increases significantly
+	  
+	  Use kernel.elf.unstripped for GDB debugging:
+	    gdb out/kernel.elf.unstripped
+	  
+	  This option does NOT affect the stripped kernel.elf used
+	  for actual booting.
+	  
+	  If unsure, say N.
 
 endmenu  # General Setup
+
+# ===========================================================================
+# Graphics Support
+# ===========================================================================
 
 menu "Graphics Support"
 
 config GOP_SUPPORT
-  bool "UEFI GOP Support"
-  help
-    Support UEFI GOP
+	bool "UEFI GOP Support"
+	default y
+	help
+	  Enable support for UEFI Graphics Output Protocol (GOP).
+	  
+	  GOP provides:
+	    - Framebuffer access
+	    - Display resolution detection
+	    - Pixel format information
+	    - Basic graphics output
+	  
+	  This is the primary display output method for MyOS.
+	  
+	  If unsure, say Y.
 
 config TEXT_TERM_SUPPORT
-  bool "Text Terminal Support"
-  depends on GOP_SUPPORT
-  help
-    This Config Adds Text Terminal System Support
+	bool "Text Terminal Support"
+	depends on GOP_SUPPORT
+	default y
+	help
+	  Enable text terminal rendering on the GOP framebuffer.
+	  
+	  Features:
+	    - Character rendering (8x16 font)
+	    - Color text output
+	    - Cursor management
+	    - Scrolling
+	    - Backspace and newline handling
+	  
+	  This provides a console-like interface for the kernel.
+	  
+	  If unsure, say Y.
 
 endmenu
+
+# ===========================================================================
+# I/O Drivers
+# ===========================================================================
 
 menu "I/O Drivers"
 
 menuconfig UART_SUPPORT
-  bool "UART Support"
-  help
-    Support UART Serial Support
+	bool "UART Support"
+	default y
+	help
+	  Enable UART (Universal Asynchronous Receiver/Transmitter) support.
+	  
+	  UART provides:
+	    - Serial communication
+	    - Debug output via serial port
+	    - printk output to serial
+	  
+	  This is the primary debugging interface for kernel development.
+	  
+	  If unsure, say Y.
 
 if UART_SUPPORT
 
 config COM1_UART_SUPPORT
-  bool "Suport UART For Legacy COM1 (qemu default serial)"
-  help
-    Support UART For this chip
+	bool "Support UART For Legacy COM1 (qemu default serial)"
+	default y
+	help
+	  Support the legacy COM1 serial port at I/O address 0x3F8.
+	  
+	  This is the default serial port used by QEMU and most
+	  x86 systems.
+	  
+	  Features:
+	    - 115200 baud rate (default)
+	    - 8N1 configuration
+	    - FIFO support
+	    - Polling mode
+	  
+	  If unsure, say Y.
 
 endif
 
+config PS2_KEYBOARD
+	bool "PS/2 Keyboard Support"
+	depends on EXPERIMENTAL
+	default n
+	help
+	  Enable support for PS/2 keyboards.
+	  
+	  Features:
+	    - PS/2 controller initialization
+	    - Keyboard reset and self-test
+	    - Scan code translation (Set 1)
+	    - Keyboard polling/interrupt support
+	  
+	  Note: This is a legacy interface. Most modern systems use
+	  USB keyboards. PS/2 ports are often emulated in virtual
+	  machines (QEMU, VirtualBox).
+	  
+	  This feature is EXPERIMENTAL:
+	    - May not work on all hardware
+	    - USB keyboards are not supported
+	    - Only basic key mapping is implemented
+	    - Shift/Caps Lock handling may be incomplete
+	  
+	  If unsure, say N.
+
 endmenu
+
+# ===========================================================================
+# Printk Configs
+# ===========================================================================
 
 menu "Printk Configs"
 
 config PRINTK_TIMESTAMP
-  bool "printk timestamp support [EXPERIMENTAL]"
-  help
-    Say Y here to have the printk output with timestamp.
-    This feature needs CPU Clock.
-    If in doubt, say N.
+	bool "printk timestamp support"
+	depends on EXPERIMENTAL
+	default n
+	help
+	  Enable timestamp support for printk output.
+	  
+	  When enabled, each printk message will be prefixed with
+	  a timestamp showing the time since boot.
+	  
+	  Features:
+	    - Timestamp in milliseconds
+	    - Uses TSC (Time Stamp Counter) for timing
+	    - Requires CPU frequency detection
+	  
+	  Control at runtime:
+	    Even if this option is disabled, timestamps can be
+	    enabled at boot time via the command line:
+	      
+	      printk.timestamp=1
+	  
+	    This allows:
+	      - Build-time default configuration
+	      - Runtime override for testing
+	      - Flexibility without recompilation
+	  
+	  Examples:
+	    Without timestamp:
+	      <INFO> Starting MyOS...
+	    
+	    With timestamp:
+	      [  123.456] <INFO> Starting MyOS...
+	  
+	  This feature is EXPERIMENTAL:
+	    - CPU frequency detection may be inaccurate
+	    - TSC may not be stable on all hardware
+	    - Virtualized environments may have issues
+	  
+	  If unsure, say N.
 
 endmenu

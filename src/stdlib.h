@@ -42,3 +42,4 @@ int snprintf(char *buf, size_t size, const char *fmt, ...);
 char *strtok_r(char *str, const char *delim, char **saveptr);
 char *strtok(char *str, const char *delim);
 int atoi(const char *str);
+void sleep(uint64_t ms);

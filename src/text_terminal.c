@@ -97,7 +97,9 @@ void term_scroll(TextTerminal *term) {
 }
 
 void term_putchar(TextTerminal *term, char c) {
-    if (!term) return;
+        if (!term) return;
+        term_put_char(term, term->cursor_x, term->cursor_y, ' ',
+                          term->fg_color, term->bg_color); // 消除潜在的cursor
         if (c == '\n') {
             term->cursor_x = 0;
             term->cursor_y++;
@@ -105,6 +107,16 @@ void term_putchar(TextTerminal *term, char c) {
             term->cursor_x = 0;
         } else if (c == '\t') {
             term->cursor_x = (term->cursor_x + 4) & ~3;
+        } else if (c == '\b') {
+            if (term->cursor_x > 0) {
+                term->cursor_x--;
+            } else {
+                term->cursor_y--;
+                term->cursor_x = term->cols - 1;
+            }
+            // 删除字符
+            term_put_char(term, term->cursor_x, term->cursor_y, ' ',
+                        term->fg_color, term->bg_color);
         } else {
             // 打印字符
             term_put_char(term, term->cursor_x, term->cursor_y, c, 

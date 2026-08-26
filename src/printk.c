@@ -25,8 +25,7 @@ static unsigned long long boot_time_ticks = 0;  // 从启动开始的 tick 数
 // 注意：这里用 CPU 的 TSC（时间戳计数器）作为时间源
 // 需要根据你的平台调整
 static unsigned long long get_timestamp_ms(void) {
-    unsigned long long tsc;
-    __asm__ volatile ("rdtsc" : "=A"(tsc));
+    uint64_t tsc = rdtsc();
     // Guess What's Your cpu's frequency?
     return tsc / (get_cpu_freq() * 1000);  // 2GHz -> 毫秒
 }
@@ -93,9 +92,9 @@ int printk_level(int level, const char *fmt, ...) {
     
     // ========== 1. 添加时间戳 ==========
     if (timestamp_enabled) {
-        unsigned long long ms = get_timestamp_ms();
-        unsigned long long sec = ms / 1000;
-        unsigned long long msec = ms % 1000;
+        uint64_t ms = get_timestamp_ms() - boot_time_ticks;
+        uint64_t sec = ms / 1000;
+        uint64_t msec = ms % 1000;
         // The snprintf function only has basic support for %llu
         int len = snprintf(timestamp_buf, sizeof(timestamp_buf), 
                           "[%llu.%llu] ", sec, msec);

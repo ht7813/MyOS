@@ -8,7 +8,7 @@
 
 static unsigned long g_cpu_freq_mhz = 0;
 
-static inline uint64_t read_tsc(void) {
+uint64_t rdtsc(void) {
     uint32_t low, high;
     __asm__ volatile ("rdtsc" : "=a"(low), "=d"(high));
     return ((uint64_t)high << 32) | low;
@@ -39,9 +39,9 @@ static unsigned long calibrate_with_pit(void) {
     outb(PIT_CHANNEL0, 0xFF);
     outb(PIT_CHANNEL0, 0xFF);
     
-    uint64_t tsc_start = read_tsc();
+    uint64_t tsc_start = rdtsc();
     pit_wait_overflow();
-    uint64_t tsc_end = read_tsc();
+    uint64_t tsc_end = rdtsc();
     
     // 计算频率
     uint64_t tsc_delta = tsc_end - tsc_start;

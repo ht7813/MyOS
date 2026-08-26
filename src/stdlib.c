@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "stdlib.h"
 #include "kernel.h"
+#include "cpu_freq.h"
 
 // ============ 内存操作 ============
 
@@ -574,4 +575,12 @@ int atoi(const char *str) {
     }
     
     return sign * result;
+}
+
+void sleep(uint64_t ms) {
+    uint64_t start = rdtsc();
+    uint64_t target = start + ms * get_cpu_freq() * 1000;
+    while (rdtsc() < target) {
+        __asm__ volatile ("pause");
+    }
 }
