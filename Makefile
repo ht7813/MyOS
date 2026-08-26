@@ -57,9 +57,9 @@ override LOADER_CFLAGS := -fno-stack-protector \
                  $(EFIINCS)
 
 ifeq ($(ARCH),x86_64)
-	override LOADER_CFLAGS += -DEFI_FUNCTION_WRAPPER
+override LOADER_CFLAGS += -DEFI_FUNCTION_WRAPPER
 else
-	$(error Current only x86_64 is supported)
+$(error Current only x86_64 is supported)
 endif
 
 # Loader LDFLAGS
