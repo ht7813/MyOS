@@ -195,8 +195,10 @@ void draw_ui(KernelBootInfo* info) {
     // 开始菜单按钮（带文字）
     gop_draw_rect(info, 10, 6, 18, 18, 0x00FF00);
 
+    char version_str[32];
+    snprintf(version_str, 32, "MyOS v%s", get_kernel_version());
     // 顶部任务栏文字
-    gop_print(info, 40, 8, "MyOS v0.1", 0x00FFFFFF, 0x00404040);
+    gop_print(info, 40, 8, version_str, 0x00FFFFFF, 0x00404040);
 
     // 时间显示（右上角）
     gop_print(info, info->fb.width - 150, 8, "00:00:00", 0x00FFFFFF, 0x00404040);
