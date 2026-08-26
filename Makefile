@@ -137,9 +137,10 @@ LOADER_OBJS := $(OUT)loader/loader.o $(OUT)loader/core.o
 gnuefiavailable:
 	$(Q)$(srctree)/scripts/check-gnuefi.sh
 
-define __gnuefiavailable
-$(Q)$(srctree)/scripts/check-gnuefi.sh -q
-endef
+__gnuefiavailable:
+	$(Q)$(srctree)/scripts/check-gnuefi.sh -q
+
+.PHONY: gnuefiavailable __gnuefiavailable
 
 # Loader ELF shared object
 $(OUT)loader.so: $(LOADER_OBJS)
@@ -147,8 +148,7 @@ $(OUT)loader.so: $(LOADER_OBJS)
 	$(Q)$(LD) $(LOADER_LDFLAGS) $(EFICRT0) $^ -o $@ $(EFILIBFILE)
 
 # Loader EFI application
-$(OUT)loader.efi: $(OUT)loader.so
-	$(call __gnuefiavailable)
+$(OUT)loader.efi: $(OUT)loader.so | __gnuefiavailable
 	$(call kecho,OBJCOPY,$@)
 	$(Q)$(OBJCOPY) -j .text -j .sdata -j .data -j .rodata \
 	                -j .dynamic -j .dynsym -j .rel -j .rela \
@@ -194,7 +194,6 @@ help:
 	@echo "  loader-clean    - Clean Build Objects (Loader only)"
 	@echo "  distclean       - Clean Build Objects (With configs)"
 	@echo "  gnuefiavailable - Check GNU-EFI Available (Needs for loader build)"
-	@echo "Kconfig Targets: "
 	$(call do-kconfig, $@)
 
 ################ Clean rules
