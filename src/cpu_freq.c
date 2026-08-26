@@ -73,7 +73,7 @@ unsigned long cpu_freq_init(void) {
     
     // 优先使用 CPUID
     freq = cpuid_get_freq();
-    if (freq > 0) {
+    if (freq > 100) {
         g_cpu_freq_mhz = freq;
         return freq;
     }
