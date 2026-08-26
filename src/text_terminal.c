@@ -110,7 +110,7 @@ void term_putchar(TextTerminal *term, char c) {
         } else if (c == '\b') {
             if (term->cursor_x > 0) {
                 term->cursor_x--;
-            } else {
+            } else if (term->cursor_y > 0) {
                 term->cursor_y--;
                 term->cursor_x = term->cols - 1;
             }
