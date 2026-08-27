@@ -1,0 +1,167 @@
+================================================================================
+MyOS - A Minimal 64-bit UEFI Kernel
+================================================================================
+
+MyOS is a minimal 64-bit kernel designed for UEFI systems.
+It is a hobby operating system project focused on learning low-level
+system development and x86_64 architecture.
+
+License: GPL-2.0-only
+
+================================================================================
+Current Status
+================================================================================
+
+This project is in early development stage. The following features are
+currently implemented:
+
+- UEFI bootloader (GNU-EFI)
+- 64-bit long mode operation
+- GOP framebuffer support
+- Text terminal with 8x16 font rendering
+- PS/2 keyboard driver with scan code translation
+- Simple kernel shell with basic commands
+- ACPI power management (shutdown and reboot)
+- Serial port debug output (COM1)
+- Kconfig build configuration system
+- GNU Make build system
+- CPU frequency detection
+- Virtual machine detection
+
+================================================================================
+Building MyOS
+================================================================================
+
+Prerequisites:
+  - GNU Make
+  - GCC (x86_64-elf toolchain recommended)
+  - GNU-EFI development headers
+  - Flex and Bison (for Kconfig)
+  - libncurses (for menuconfig)
+
+To build:
+  make menuconfig          # Configure kernel options
+  make                     # Build the kernel and bootloader
+  make loader              # Build only the UEFI loader
+  make gnuefiavailable     # Check GNU-EFI availability
+
+Output files:
+  out/loader.efi           # UEFI bootloader
+  out/kernel.elf           # Kernel executable (stripped)
+  out/kernel.elf.unstripped # Kernel executable (debug symbols if
+                                                CONFIG_DEBUG_KERNEL is enabled)
+
+================================================================================
+Cross Compilation
+================================================================================
+
+To compile MyOS on a non-x86_64 host, you need a cross-compilation toolchain
+and a cross-compiled version of GNU-EFI.
+
+Prerequisites:
+  - x86_64 cross-compiler (e.g. x86_64-linux-gnu-gcc)
+  - Cross-compiled GNU-EFI libraries and headers for x86_64
+
+Build command:
+  make ARCH=x86_64 \
+       CROSS_PREFIX=x86_64-linux-gnu- \
+       EFILIB=/path/to/gnuefi-x86_64-lib \
+       EFIINC=/path/to/gnuefi-x86_64-inc/efi
+
+Example (using /usr/local/x86_64-linux-gnu as the GNU-EFI cross prefix):
+  make ARCH=x86_64 \
+       CROSS_PREFIX=x86_64-linux-gnu- \
+       EFILIB=/usr/local/x86_64-linux-gnu/lib \
+       EFIINC=/usr/local/x86_64-linux-gnu/include/efi
+
+Note: The cross-compiled GNU-EFI must be built for the x86_64 target.
+      The host toolchain is used for compiling the Kconfig utilities
+      (conf, mconf, etc.), while CROSS_PREFIX is used for the kernel
+      and loader objects.
+
+To check if GNU-EFI is available for cross compilation:
+  make gnuefiavailable \
+       CROSS_PREFIX=x86_64-linux-gnu- \
+       EFILIB=/path/to/gnuefi-x86_64-lib \
+       EFIINC=/path/to/gnuefi-x86_64-inc/efi
+
+================================================================================
+Running MyOS
+================================================================================
+
+QEMU (recommended):
+  qemu-system-x86_64 -machine q35 -bios /usr/share/OVMF/OVMF.fd \
+    -drive file=fat:rw:esp,format=raw \
+    -serial stdio
+
+GRUB/EFI:
+  Copy out/loader.efi and out/kernel.elf to your EFI partition.
+
+================================================================================
+Kernel Boot Parameters
+================================================================================
+
+debug                 Enable debug output
+quiet                 Suppress non-error output
+nogui                 Disable GUI
+nowait                Skip boot delay (only CONFIG_SHELL not enabled)
+loglevel=N            Set log level (0-7)
+printk.timestamp=1    Enable timestamp output
+
+================================================================================
+Directory Structure
+================================================================================
+
+loader/               UEFI bootloader source
+src/                  Kernel source
+  uart/               Serial port drivers
+scripts/              Build scripts and Kconfig
+out/                  Build output directory
+
+================================================================================
+Kconfig Options
+================================================================================
+
+General Setup:
+  WERROR                Treat warnings as errors
+  DEBUG_KERNEL          Enable debug symbols
+  EFI_LOADER            Build EFI loader
+  EXPERIMENTAL          Enable experimental features
+  ACPI                  ACPI Support
+
+Graphics Support:
+  GOP_SUPPORT           UEFI GOP framebuffer
+  TEXT_TERM_SUPPORT     Text terminal rendering
+
+I/O Drivers:
+  UART_SUPPORT          Serial port support
+  COM1_UART_SUPPORT     Legacy COM1 support
+  PS2_KEYBOARD          PS/2 keyboard support
+
+================================================================================
+Known Limitations
+================================================================================
+
+- USB keyboard support is not implemented (PS/2 only)
+- No filesystem support
+- No process scheduling
+- No virtual memory management
+- Single-core only
+- ACPI limited to shutdown and reboot (no AML interpreter)
+- No network stack
+
+================================================================================
+Contributing
+================================================================================
+
+This project is licensed under GPL-2.0-only. Contributions are welcome.
+Please ensure your code is compatible with the license.
+
+================================================================================
+Contact
+================================================================================
+
+Project: https://github.com/ht7813/MyOS
+Issues: https://github.com/ht7813/MyOS/issues
+
+================================================================================
