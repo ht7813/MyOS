@@ -8,7 +8,7 @@ static RSDP *g_rsdp = NULL;
 static FADT *g_fadt = NULL;
 
 // ACPI 全局变量
-uint64_t g_pm1a_cnt_blk = 0;
+uint16_t g_pm1a_cnt_blk = 0;
 uint8_t g_s5_slp_typ = 0;
 uint8_t g_reset_value = 0;
 uint64_t g_reset_reg = 0;
@@ -35,16 +35,22 @@ static int acpi_parse_fadt(uint64_t addr) {
     printk_level(LOGLEVEL_DEBUG,"  OEM: %s\n", g_fadt->header.oemid);
     
     // 读取 PM1A_CNT_BLK（使用 64 位版本优先）
-    if (g_fadt->X_PM1bControlBlock.Address) {
-        g_pm1a_cnt_blk = g_fadt->X_PM1bControlBlock.Address;
+    if (g_fadt->X_PM1aControlBlock.Address && g_fadt->X_PM1aControlBlock.Address < 0xFFFF) {
+        g_pm1a_cnt_blk = g_fadt->X_PM1aControlBlock.Address;
     } else {
-        g_pm1a_cnt_blk = (uint64_t)g_fadt->PM1aControlBlock;
+        g_pm1a_cnt_blk = g_fadt->PM1aControlBlock;
+    }
+
+    if (!g_pm1a_cnt_blk) {
+        printk_level(LOGLEVEL_WARNING, "PM1aControlBlock invalid, trying PM1b...\n");
+        g_pm1a_cnt_blk = (g_fadt->X_PM1bControlBlock.Address && g_fadt->X_PM1bControlBlock.Address < 0xFFFF) ? g_fadt->X_PM1bControlBlock.Address : g_fadt->PM1bControlBlock;
     }
     
     printk_level(LOGLEVEL_DEBUG,"  PM1A_CNT_BLK: 0x%llx\n", g_pm1a_cnt_blk);
-    
-    // 读取 Reset 信息
-    if (g_fadt->ResetReg.Address) {
+
+    if (!(g_fadt->Flags & (1 << 10))) {
+        printk_level(LOGLEVEL_DEBUG, "  Reset Register: (not supported)\n");
+    } else if (g_fadt->ResetReg.Address) {
         g_reset_reg = g_fadt->ResetReg.Address;
         g_reset_value = g_fadt->ResetValue;
         printk_level(LOGLEVEL_DEBUG,"  Reset Register: 0x%llx, value: 0x%x\n", 

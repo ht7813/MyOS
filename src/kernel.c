@@ -252,9 +252,7 @@ void draw_ui(KernelBootInfo* info) {
     char res_str[64];
     snprintf(res_str, 64, "Display: %ux%u", info->fb.width, info->fb.height);
     gop_print(info, 30, 180, res_str, 0x00CCCCCC, 0x00000000);
-#ifdef CONFIG_TEXT_TERM_SUPPORT
-    term_set_cursor(term, 4, 20);
-#endif
+    gop_print(info, 20, 200, "Press 'q' to exit", 0x00FFFFFF, 0x00000000);
 
     // 彩色渐变条
     for (int i = 0; i < 50; i++) {

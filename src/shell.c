@@ -151,28 +151,14 @@ void shell_cmd_startui(int argc, char **argv) {
     (void)argv;
     #ifdef CONFIG_GOP_SUPPORT
     if (!ctx->config->nogui) {
-        printk("Warning: After Start UI, You CANNOT back here. You MUST reset to restore.\n");
-        printk("Are you sure? (y/n)");
-        char c;
+        draw_ui(ctx->boot_info);
         while (1)
         {
             if (ps2_poll_has_key()) {
-                c = ps2_scancode_to_ascii(ps2_poll_read());
-                if (c == 'y' || c == 'n' || c == 'Y' || c == 'N') break;
+                char c = ps2_scancode_to_ascii(ps2_poll_read());
+                if (c == 'q' || c == 'Q') break;
             }
-            sleep(20);
-        }
-        char r[3] = { c, '\n', '\0' };
-        printk(r);
-        if (c == 'y' || c == 'Y') {
-            draw_ui(ctx->boot_info);
-            while (1)
-            {
-                __asm__ volatile ("hlt");
-            }
-            
-        }else {
-            printk("Not Confirmed\n");
+            sleep(50);
         }
     } else {
     #endif
