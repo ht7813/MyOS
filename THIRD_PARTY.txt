@@ -1,0 +1,58 @@
+================================================================================
+Third Party Dependencies
+================================================================================
+
+This file lists third party components that are directly included in the MyOS
+source tree. These are not external libraries linked at build time, but rather
+copied or derived source files that are part of the repository.
+
+================================================================================
+1. scripts/kconfig/ - Kconfig Configuration System
+================================================================================
+
+Origin:      Linux Kernel (https://www.kernel.org/)
+Files:       scripts/kconfig/* (entire directory)
+License:     GPL-2.0-only
+Purpose:     Kernel configuration system (make menuconfig, etc.)
+
+The Kconfig subsystem is taken from the Linux kernel source tree.
+It provides the menu-based configuration interface and generates .config
+and autoconf.h files. All files in this directory are derived from the
+Linux kernel's scripts/kconfig/.
+
+================================================================================
+2. src/font.h - 8x16 Console Font
+================================================================================
+
+Origin:      Linux Kernel (lib/fonts/font_8x16.c)
+Files:       src/font.h
+License:     GPL-2.0-only
+Purpose:     Bitmap font data for text terminal rendering
+
+The 8x16 font data is derived from the Linux kernel's console font.
+It provides glyph data (256 characters, 16 bytes each) for rendering
+text on the framebuffer.
+
+================================================================================
+License Compatibility Summary
+================================================================================
+
+All third party components included in the source tree are compatible with
+MyOS's GPL-2.0-only license:
+
+Component       | License       | Compatibility
+----------------+---------------+------------------
+Kconfig         | GPL-2.0-only  | Compatible (same)
+font.h          | GPL-2.0-only  | Compatible (same)
+
+================================================================================
+Notes
+================================================================================
+
+- All third party source files retain their original copyright notices.
+- These components are statically included in the MyOS source tree.
+- They are not linked dynamically or fetched during the build process.
+- Any modification to these files should be contributed back upstream where
+  applicable, in accordance with their respective licenses.
+- This list should be updated whenever third party code is added, removed,
+  or modified.
