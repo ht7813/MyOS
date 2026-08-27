@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0
 // 8x16 Font from Linux Kernel
 
 static const unsigned char font8x16_basic[] = {
