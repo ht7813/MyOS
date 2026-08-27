@@ -61,19 +61,21 @@ static const char *level_names[] = {
 
 // ============ 核心 printk 实现 ============
 
-int printk(const char *fmt, ...) {
+int vprintk(const char *fmt, va_list args) {
     char buf[PRINTK_BUFFER_SIZE];
     int ret;
-    
-    va_list args;
-    va_start(args, fmt);
     ret = vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-    
     if (ret > 0) {
         printk_puts(buf);
     }
-    
+    return ret;
+}
+
+int printk(const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    int ret = vprintk(fmt, args);
+    va_end(args);
     return ret;
 }
 

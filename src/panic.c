@@ -26,7 +26,10 @@ void panic(const char *fmt, ...) {
     
     // 2. 打印格式化消息
     if (fmt) {
-        printk(fmt);
+        va_list args;
+        va_start(args, fmt);
+        vprintk(fmt, args);
+        va_end(args);
     } else {
         printk("No message\n");
     }

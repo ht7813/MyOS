@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
+#include <autoconf.h>
 
 #ifndef NULL
 #define NULL ((void *)0)
@@ -48,4 +49,7 @@ typedef struct {
     int nogui;
     int printk_timestamp;
 } KernelConfig;
+#ifdef CONFIG_GOP_SUPPORT
+void draw_ui(KernelBootInfo* info);
+#endif
 #endif

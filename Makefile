@@ -76,7 +76,7 @@ obj- :=
 obj-n :=
 obj-m :=
 obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o \
-		$(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o
+		$(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o $(OUT)src/reboot.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V
@@ -99,6 +99,8 @@ obj-$(CONFIG_TEXT_TERM_SUPPORT) += $(OUT)src/text_terminal.o
 obj-$(CONFIG_UART_SUPPORT) += $(OUT)src/uart/uart.o
 obj-$(CONFIG_COM1_UART_SUPPORT) += $(OUT)src/uart/uart_com1.o
 obj-$(CONFIG_PS2_KEYBOARD) += $(OUT)src/ps2.o
+obj-$(CONFIG_SHELL) += $(OUT)src/shell.o
+obj-$(CONFIG_ACPI) += $(OUT)src/acpi.o
 ifeq ($(CONFIG_DEBUG_KERNEL),y)
 override CFLAGS += -g
 endif

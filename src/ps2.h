@@ -1,4 +1,5 @@
 #pragma once
+#include "stdlib.h"
 
 int ps2_init(void);
 uint8_t ps2_poll_read(void);

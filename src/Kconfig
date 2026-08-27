@@ -158,6 +158,14 @@ config DEBUG_KERNEL
 	  
 	  If unsure, say N.
 
+config ACPI
+	bool "ACPI Support"
+	default y
+	help
+	  Enable Support For ACPI
+	  
+	  If unsure, say Y.
+
 endmenu  # General Setup
 
 # ===========================================================================
@@ -266,6 +274,39 @@ config PS2_KEYBOARD
 	    - USB keyboards are not supported
 	    - Only basic key mapping is implemented
 	    - Shift/Caps Lock handling may be incomplete
+	  
+	  If unsure, say N.
+
+endmenu
+
+# ===========================================================================
+# Kernel Interactive Shell
+# ===========================================================================
+
+menu "Kernel Interactive Shell"
+
+config SHELL
+	bool "Kernel Interactive Shell"
+	depends on EXPERIMENTAL && PS2_KEYBOARD
+	default n
+	help
+	  Enable the kernel interactive shell (command-line interface).
+	  
+	  This shell runs entirely in kernel mode and allows you to:
+	    - Execute built-in commands
+	    - View system information
+	    - Test hardware (keyboard, etc.)
+	  
+	  Commands available:
+	    help      - Show available commands
+	    clear     - Clear screen
+	    version   - Show kernel version
+	    echo      - Echo arguments
+	    cpuinfo   - Show CPU information
+	    startui   - Start UI
+	    keytest   - Test keyboard input
+	  
+	  This feature is EXPERIMENTAL and may not be stable.
 	  
 	  If unsure, say N.
 

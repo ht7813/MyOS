@@ -13,6 +13,8 @@
 #include "vm_detect.h"
 #include "cpu_freq.h"
 #include "ps2.h"
+#include "shell.h"
+#include "acpi.h"
 
 const char* get_kernel_version(void) {
 #ifdef KVERSION
@@ -23,13 +25,13 @@ const char* get_kernel_version(void) {
 }
 
 void kernel_main(KernelBootInfo* boot_info);
-void draw_ui(KernelBootInfo* info);
 void _start(KernelBootInfo* boot_info) {
     kernel_main(boot_info); // Start Kernel
     panic("kernel_main Returned!"); // Shouldn't go here
 }
 static TextTerminal* term;
 static KernelConfig config;
+static ShellContext sctx;
 void parse_cmdline(const char *cmdline) {
     char *cmdline_copy;
     char *token;
@@ -86,10 +88,13 @@ void kernel_main(KernelBootInfo* boot_info) {
     default_config();
     cpu_freq_init();
     printk_init();
+    sctx.boot_info = boot_info;
+    sctx.term = NULL;
 #ifdef CONFIG_GOP_SUPPORT
     if (gop_init(&boot_info)) {
 #ifdef CONFIG_TEXT_TERM_SUPPORT
         term = term_init(boot_info);
+        sctx.term = term;
         printk_init_textterm(term);
 #endif
     }
@@ -102,9 +107,13 @@ void kernel_main(KernelBootInfo* boot_info) {
     uefi_wstr_to_ascii((const unsigned short*)boot_info->firmware_vendor, vendor_ascii, sizeof(vendor_ascii));
     parse_cmdline(cmdline_ascii);
     apply_config();
+    sctx.config = &config;
     printk_level(LOGLEVEL_INFO, "Starting MyOS Kernel v%s with cmdline: %s\n", get_kernel_version(), cmdline_ascii);
     printk_level(LOGLEVEL_INFO, "Firmware Vendor: %s\n", vendor_ascii);
     printk_level(LOGLEVEL_INFO, "Running on: %s\n", vm_type_to_string(detect_vm_type()));
+#ifdef CONFIG_ACPI
+    acpi_init(boot_info->rsdp);
+#endif
 #ifdef CONFIG_PS2_KEYBOARD
     ps2_init();
 #endif
@@ -134,6 +143,9 @@ void kernel_main(KernelBootInfo* boot_info) {
     printk_level(LOGLEVEL_DEBUG, "Your cpu freq: %lu", get_cpu_freq());
 
     __asm__ volatile ("cli");
+    #ifdef CONFIG_SHELL
+    shell_main(&sctx);
+    #else
     unsigned long long tick = 0;
     int count = 0;
     #ifdef CONFIG_TEXT_TERM_SUPPORT
@@ -178,6 +190,7 @@ void kernel_main(KernelBootInfo* boot_info) {
     }
     #else
     while(1) __asm__ volatile ("hlt");
+    #endif
     #endif
 }
 #ifdef CONFIG_GOP_SUPPORT

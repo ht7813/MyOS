@@ -11,6 +11,45 @@
 (Ehdr)->e_ident[EI_MAG2] == ELFMAG2 && \
 (Ehdr)->e_ident[EI_MAG3] == ELFMAG3)
 
+// loader/loader.c
+
+void PrintGuid(CHAR16* prefix, EFI_GUID *guid) {
+      if (!guid) {
+        Print(L"%s(null GUID)\n", prefix);
+        return;
+    }
+    Print(L"%s%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x\n", prefix, 
+          guid->Data1,
+          guid->Data2,
+          guid->Data3,
+          guid->Data4[0],
+          guid->Data4[1],
+          guid->Data4[2],
+          guid->Data4[3],
+          guid->Data4[4],
+          guid->Data4[5],
+          guid->Data4[6],
+          guid->Data4[7]);
+}
+
+BOOLEAN
+MyCompareGuid(
+    IN CONST EFI_GUID *Guid1,
+    IN CONST EFI_GUID *Guid2
+)
+{
+    CONST UINT8 *g1 = (CONST UINT8 *)Guid1;
+    CONST UINT8 *g2 = (CONST UINT8 *)Guid2;
+    
+    // 逐字节比较（最安全，但稍慢）
+    for (int i = 0; i < 16; i++) {
+        if (g1[i] != g2[i]) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
 void *my_memcpy(void *dest, const void *src, size_t n) {
   unsigned char *d = (unsigned char *)dest;
   const unsigned char *s = (const unsigned char *)src;
@@ -72,23 +111,30 @@ void *my_memset(void *s, int c, size_t n) {
 }
 
 EFI_STATUS GetRSDP(EFI_SYSTEM_TABLE *SystemTable, UINT64 *rsdp) {
-    EFI_GUID acpi_guid = ACPI_TABLE_GUID;  // {0xeb9d2d30, ...}
+    EFI_GUID acpi_guid = ACPI_TABLE_GUID;
     EFI_GUID acpi2_guid = ACPI_20_TABLE_GUID;
     EFI_CONFIGURATION_TABLE *config = SystemTable->ConfigurationTable;
     UINTN num = SystemTable->NumberOfTableEntries;
     
+    // 优先找 ACPI 2.0
     for (UINTN i = 0; i < num; i++) {
-        // 优先找 ACPI 2.0
-        if (CompareGuid(&config[i].VendorGuid, &acpi2_guid)) {
+        if (MyCompareGuid(&config[i].VendorGuid, &acpi2_guid)) {
             *rsdp = (UINT64)config[i].VendorTable;
-            return EFI_SUCCESS;
-        }
-        // 再找 ACPI 1.0
-        if (CompareGuid(&config[i].VendorGuid, &acpi_guid)) {
-            *rsdp = (UINT64)config[i].VendorTable;
+            Print(L"  Found ACPI 2.0 at 0x%llx\n", *rsdp);
             return EFI_SUCCESS;
         }
     }
+    
+    // 再找 ACPI 1.0（如果 2.0 不存在）
+    for (UINTN i = 0; i < num; i++) {
+        if (MyCompareGuid(&config[i].VendorGuid, &acpi_guid)) {
+            *rsdp = (UINT64)config[i].VendorTable;
+            Print(L"  Found ACPI 1.0 at 0x%llx\n", *rsdp);
+            return EFI_SUCCESS;
+        }
+    }
+    
+    Print(L"ACPI not found\n");
     return EFI_NOT_FOUND;
 }
 

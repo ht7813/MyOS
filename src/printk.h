@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
 #include "text_terminal.h"
+#include "stdlib.h"
 // ============ 日志级别（与 Linux 一致） ============
 #define KERN_EMERG      "<0>"   /* 系统不可用 */
 #define KERN_ALERT      "<1>"   /* 需要立即采取行动 */
@@ -22,6 +23,7 @@
 // ============ 函数声明 ============
 void printk_init(void);
 void printk_init_textterm(TextTerminal* term);
+int vprintk(const char *fmt, va_list args);
 int printk(const char *fmt, ...);
 int printk_level(int level, const char *fmt, ...);
 
