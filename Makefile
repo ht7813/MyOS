@@ -127,7 +127,7 @@ $(OUT)%.o: %.c $(OUT)autoconf.h
 	$(call kecho,CC,$@)
 	$(Q)$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
-$(OUT)%.asm.o: %.S $(OUT)autoconf.h
+$(OUT)%.o: %.S $(OUT)autoconf.h
 	$(call kecho,AS,$@)
 	$(Q)$(AS) $< -o $@
 
