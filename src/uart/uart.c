@@ -4,6 +4,7 @@
 #include <autoconf.h>
 
 void uart_putc(char c) {
+    if (c == '\n') uart_putc('\r');
 #ifdef CONFIG_COM1_UART_SUPPORT
     uart_com1_putc(c);
 #endif
