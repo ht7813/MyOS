@@ -104,6 +104,15 @@ obj-$(CONFIG_ACPI) += $(OUT)src/acpi.o
 ifeq ($(CONFIG_DEBUG_KERNEL),y)
 override CFLAGS += -g
 endif
+ifeq ($(CONFIG_CC_OPTIMIZE_NONE),y)
+override CFLAGS += -O0
+endif
+ifeq ($(CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE),y)
+override CFLAGS += -O2
+endif
+ifeq ($(CONFIG_CC_OPTIMIZE_FOR_SIZE),y)
+override CFLAGS += -Os
+endif
 override CFLAGS += $(EXTRA_CFLAGS)
 # Targets
 target- :=

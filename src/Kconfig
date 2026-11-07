@@ -166,6 +166,37 @@ config ACPI
 	  
 	  If unsure, say Y.
 
+choice
+	prompt "Compiler optimization level"
+	default CC_OPTIMIZE_NONE if DEBUG_KERNEL
+	default CC_OPTIMIZE_FOR_PERFORMANCE
+	help
+	  Select the optimization level used when compiling the kernel.
+
+config CC_OPTIMIZE_NONE
+	bool "Optimize for debugging (-O0)"
+	help
+	  Compile the kernel without optimization (-O0).
+
+	  The kernel is easier to single-step and inspect in a debugger,
+	  but runs significantly slower and produces larger code.
+
+config CC_OPTIMIZE_FOR_PERFORMANCE
+	bool "Optimize for performance (-O2)"
+	help
+	  Compile the kernel with -O2, enabling most optimizations
+	  that do not trade compile time or code size for speed.
+
+	  This is a good balance and the recommended default.
+
+config CC_OPTIMIZE_FOR_SIZE
+	bool "Optimize for size (-Os)"
+	help
+	  Compile the kernel with -Os, enabling optimizations that
+	  favour smaller code size over extra performance.
+
+endchoice
+
 endmenu  # General Setup
 
 # ===========================================================================
