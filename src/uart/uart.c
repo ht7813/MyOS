@@ -4,14 +4,15 @@
 #include <autoconf.h>
 
 void uart_putc(char c) {
-    if (c == '\n') uart_putc('\r');
+  if (c == '\n')
+    uart_putc('\r');
 #ifdef CONFIG_COM1_UART_SUPPORT
-    uart_com1_putc(c);
+  uart_com1_putc(c);
 #endif
 }
 
 void uart_puts(const char *s) {
-    while (*s) {
-        uart_putc(*s++);
-    }
+  while (*s) {
+    uart_putc(*s++);
+  }
 }

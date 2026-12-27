@@ -7,12 +7,12 @@
 #error This is for kernel internal only
 #endif
 typedef __builtin_va_list va_list;
-#define va_start(v, l)   __builtin_va_start(v, l)
-#define va_arg(v, t)     __builtin_va_arg(v, t)
-#define va_end(v)        __builtin_va_end(v)
+#define va_start(v, l) __builtin_va_start(v, l)
+#define va_arg(v, t) __builtin_va_arg(v, t)
+#define va_end(v) __builtin_va_end(v)
 typedef unsigned int size_t;
 typedef signed int ssize_t;
-typedef unsigned long int	uintptr_t;
+typedef unsigned long int uintptr_t;
 typedef signed char int8_t;
 typedef unsigned char uint8_t;
 typedef signed short int int16_t;
@@ -22,7 +22,7 @@ typedef unsigned int uint32_t;
 typedef signed long int int64_t;
 typedef unsigned long int uint64_t;
 
-void* memcpy(void* dest, const void* src, unsigned int n);
+void *memcpy(void *dest, const void *src, unsigned int n);
 void *memset(void *s, int c, size_t n);
 void *memmove(void *dest, const void *src, size_t n);
 int memcmp(const void *s1, const void *s2, size_t n);
