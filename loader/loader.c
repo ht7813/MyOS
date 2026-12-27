@@ -153,6 +153,7 @@ static EFI_STATUS load_kernel(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTa
   /* 10. Exit Boot Services with retry */
   Print((CHAR16 *)L"Exiting Boot Services...\n");
 
+  // !!! Here be drangons !!!
   do {
     // 获取内存映射
     MapSize = 0;

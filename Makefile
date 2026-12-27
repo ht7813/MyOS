@@ -49,6 +49,10 @@ override CFLAGS := -m64 -ffreestanding -I$(OUT) \
          -nostdlib -nostdinc -mno-red-zone -D__KERNEL__
 EXTRA_CFLAGS ?=
 
+override ASFLAGS :=
+EXTRA_ASFLAGS ?= 
+
+
 # Loader CFLAGS (UEFI)
 override LOADER_CFLAGS := -fno-stack-protector \
                  -fPIC -mno-red-zone -fshort-wchar \
@@ -76,7 +80,8 @@ obj- :=
 obj-n :=
 obj-m :=
 obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o \
-		$(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o $(OUT)src/reboot.o
+		$(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o $(OUT)src/reboot.o 
+obj-y += $(OUT)src/gdt.o $(OUT)src/gdt_load.o $(OUT)src/idt.o $(OUT)src/idt_stubs.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V
@@ -114,6 +119,7 @@ ifeq ($(CONFIG_CC_OPTIMIZE_FOR_SIZE),y)
 override CFLAGS += -Os
 endif
 override CFLAGS += $(EXTRA_CFLAGS)
+override ASFLAGS += $(EXTRA_ASFLAGS)
 # Targets
 target- :=
 target-m :=
@@ -138,8 +144,7 @@ $(OUT)%.o: %.c $(OUT)autoconf.h
 
 $(OUT)%.o: %.S $(OUT)autoconf.h
 	$(call kecho,AS,$@)
-	$(Q)$(AS) $< -o $@
-
+	$(Q)$(CC) $(CFLAGS) $(ASFLAGS) -MMD -MP -c $< -o $@
 ################ Loader build rules
 
 # Loader object files

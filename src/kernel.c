@@ -15,6 +15,8 @@
 #include "ps2.h"
 #include "shell.h"
 #include "acpi.h"
+#include "gdt.h"
+#include "idt.h"
 
 const char* get_kernel_version(void) {
 #ifdef KVERSION
@@ -88,6 +90,9 @@ void kernel_main(KernelBootInfo* boot_info) {
     default_config();
     cpu_freq_init();
     printk_init();
+    // 接管 CPU 描述符表：GDT 必须在 IDT 之前加载（IDT 门引用内核代码段选择子）
+    gdt_init();
+    idt_init();
     sctx.boot_info = boot_info;
     sctx.term = NULL;
 #ifdef CONFIG_GOP_SUPPORT
