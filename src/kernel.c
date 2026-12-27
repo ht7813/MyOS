@@ -32,7 +32,7 @@ void _start(KernelBootInfo* boot_info) {
     kernel_main(boot_info); // Start Kernel
     panic("kernel_main Returned!"); // Shouldn't go here
 }
-#ifdef CONFIG_GOP_SUPPORT
+#ifdef CONFIG_TEXT_TERM_SUPPORT
 static TextTerminal* term;   // draw_ui()/term_* 使用，GOP 关闭时无引用
 #endif
 static KernelConfig config;
