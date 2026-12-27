@@ -68,14 +68,8 @@ void idt_init(void) {
     printk("IDT: 256 entries, exception stubs 0-31 installed\n");
 }
 
-__attribute__((noreturn))
-void idt_exception_handler(const ExceptionFrame *frame) {
-    const char *name = (frame->vector < IDT_EXCEPTION_ENTRIES)
-                       ? exception_names[frame->vector] : "Unknown";
-
-    printk("\n========== CPU EXCEPTION ==========\n");
-    printk("Exception %lu (%s), error_code=0x%lx\n",
-           (unsigned long)frame->vector, name, (unsigned long)frame->error_code);
+// ============ 现场转储（通用异常与 #PF 共用），顺序与 ExceptionFrame 一致 ============
+static void print_registers(const ExceptionFrame *frame) {
     printk("RIP=0x%lx CS=0x%lx RFLAGS=0x%lx\n",
            (unsigned long)frame->rip, (unsigned long)frame->cs,
            (unsigned long)frame->rflags);
@@ -93,12 +87,50 @@ void idt_exception_handler(const ExceptionFrame *frame) {
     printk("R12=0x%lx R13=0x%lx R14=0x%lx R15=0x%lx\n",
            (unsigned long)frame->r12, (unsigned long)frame->r13,
            (unsigned long)frame->r14, (unsigned long)frame->r15);
-    printk("==================================\n");
-    printk("Unhandled exception, system halted.\n");
+}
 
-    // 不调用 panic()：CONFIG_DEBUG_KERNEL 下 panic() 会执行 int3 再次触发异常
+// ============ 停机（不调用 panic，避免 CONFIG_DEBUG_KERNEL 下 int3 递归异常） ============
+__attribute__((noreturn))
+static void halt_cpu(const char *msg) {
+    printk("%s\n", msg);
     __asm__ volatile ("cli");
     for (;;) {
         __asm__ volatile ("hlt");
     }
+}
+
+// ============ #PF(14) 专门入口：默认只诊断并停机，可在未来替换为可恢复实现 ============
+void page_fault_handler(ExceptionFrame *frame) {
+    uint64_t cr2 = read_cr2();
+    uint64_t err = frame->error_code;
+
+    printk("\n========== PAGE FAULT (#PF) ==========\n");
+    printk("CR2=0x%lx error_code=0x%lx\n",
+           (unsigned long)cr2, (unsigned long)err);
+    printk("PF flags: P=%lu W=%lu U=%lu R=%lu I=%lu\n",
+           (unsigned long)(err & 1), (unsigned long)((err >> 1) & 1),
+           (unsigned long)((err >> 2) & 1), (unsigned long)((err >> 3) & 1),
+           (unsigned long)((err >> 4) & 1));
+    print_registers(frame);
+    printk("======================================\n");
+    halt_cpu("No page fault handler installed, system halted.");
+}
+
+// ============ 统一异常入口（可返回；返回后由 idt_stub_common 完成 iretq） ============
+void idt_exception_handler(ExceptionFrame *frame) {
+    if (frame->vector == IDT_VECTOR_PAGE_FAULT) {
+        page_fault_handler(frame);
+        // 未来 page_fault_handler 修复映射后返回时，这里直接返回即可
+        return;
+    }
+
+    const char *name = (frame->vector < IDT_EXCEPTION_ENTRIES)
+                       ? exception_names[frame->vector] : "Unknown";
+
+    printk("\n========== CPU EXCEPTION ==========\n");
+    printk("Exception %lu (%s), error_code=0x%lx\n",
+           (unsigned long)frame->vector, name, (unsigned long)frame->error_code);
+    print_registers(frame);
+    printk("==================================\n");
+    halt_cpu("Unhandled exception, system halted.");
 }
