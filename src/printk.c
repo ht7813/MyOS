@@ -40,6 +40,7 @@ static void printk_putc(char c) {
     #ifdef CONFIG_TEXT_TERM_SUPPORT
     if (textterm != NULL) term_putchar(textterm, c);
     #endif
+    (void)c;   // 无任何输出后端时（randconfig）避免 -Wunused-parameter
 }
 
 static void printk_puts(const char *s) {

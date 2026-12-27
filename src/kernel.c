@@ -32,7 +32,9 @@ void _start(KernelBootInfo* boot_info) {
     kernel_main(boot_info); // Start Kernel
     panic("kernel_main Returned!"); // Shouldn't go here
 }
-static TextTerminal* term;
+#ifdef CONFIG_GOP_SUPPORT
+static TextTerminal* term;   // draw_ui()/term_* 使用，GOP 关闭时无引用
+#endif
 static KernelConfig config;
 static ShellContext sctx;
 void parse_cmdline(const char *cmdline) {
@@ -154,9 +156,9 @@ void kernel_main(KernelBootInfo* boot_info) {
     #ifdef CONFIG_SHELL
     shell_main(&sctx);
     #else
+    #ifdef CONFIG_TEXT_TERM_SUPPORT
     unsigned long long tick = 0;
     int count = 0;
-    #ifdef CONFIG_TEXT_TERM_SUPPORT
     if (config.nowait) {
         if (!config.nogui) term_print(term, "$ startui\n");
     } else {
