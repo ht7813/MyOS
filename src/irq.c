@@ -38,6 +38,45 @@ uint64_t irq_get_keyboard_irqs(void) {
     return irq_keyboard_irqs;
 }
 
+// ============ 通用 IRQ 注册表（索引为 IRQ 线号 = vector - IRQ_BASE_VECTOR） ============
+static irq_handler_t irq_handlers[IRQ_COUNT];
+static void *irq_handler_ctx[IRQ_COUNT];
+
+int irq_register(uint8_t vector, irq_handler_t handler, void *ctx) {
+    if (vector < IRQ_BASE_VECTOR || vector >= IRQ_BASE_VECTOR + IRQ_COUNT) {
+        return -1;
+    }
+    if (handler == NULL) {
+        return -1;
+    }
+    uint8_t irq = (uint8_t)(vector - IRQ_BASE_VECTOR);
+    if (irq_handlers[irq] != NULL) {
+        return -1;   // 不覆盖已有注册
+    }
+    irq_handlers[irq] = handler;
+    irq_handler_ctx[irq] = ctx;
+    return 0;
+}
+
+// ============ 内置 handler（行为与原先 switch 分支一致） ============
+static void irq_timer_handler(void *ctx) {
+    // IRQ 上下文不打印，只累计计数（用 irq_get_ticks() 查询）：
+    // printk/终端输出与 shell 主循环共用 cursor/framebuffer，不能在中断里交错输出
+    volatile uint64_t *ticks = (volatile uint64_t *)ctx;
+    (*ticks)++;
+}
+
+static void irq_keyboard_handler(void *ctx) {
+    volatile uint64_t *count = (volatile uint64_t *)ctx;
+    uint8_t scancode = inb(PS2_DATA_PORT);
+    (*count)++;
+#ifdef CONFIG_PS2_KEYBOARD
+    ps2_irq_put_scancode(scancode);
+#else
+    (void)scancode;
+#endif
+}
+
 // IRQ0/IRQ1 之外的线全部屏蔽：master 0b11111100，slave 全 1
 void pic_init(void) {
     outb(PIC_MASTER_CMD, PIC_ICW1_INIT);    io_wait();
@@ -77,6 +116,13 @@ void irq_init(void) {
                      GDT_KERNEL_CODE, IDT_TYPE_INTERRUPT_GATE);
     }
 
+    // 注册内置 handler，保留原 IRQ0(timer)/IRQ1(keyboard) 行为；
+    // ctx 直接复用现有计数变量，不新增状态
+    (void)irq_register((uint8_t)IRQ0_TIMER_VECTOR, irq_timer_handler,
+                       (void *)&irq_ticks);
+    (void)irq_register((uint8_t)IRQ1_KEYBOARD_VECTOR, irq_keyboard_handler,
+                       (void *)&irq_keyboard_irqs);
+
     pic_init();
     pit_init();
 #ifdef CONFIG_PS2_KEYBOARD
@@ -93,24 +139,12 @@ void irq_dispatch(uint64_t vector) {
     }
     uint8_t irq = (uint8_t)(vector - IRQ_BASE_VECTOR);
 
-    switch (irq) {
-    case IRQ_TIMER:
-        // IRQ 上下文不打印，只累计计数（用 irq_get_ticks() 查询）：
-        // printk/终端输出与 shell 主循环共用 cursor/framebuffer，不能在中断里交错输出
-        irq_ticks++;
-        break;
-    case IRQ_KEYBOARD: {
-        uint8_t scancode = inb(PS2_DATA_PORT);
-        irq_keyboard_irqs++;
-#ifdef CONFIG_PS2_KEYBOARD
-        ps2_irq_put_scancode(scancode);
-#endif
-        break;
-    }
-    default:
-        // IRQ7/IRQ15 伪中断：不发送 EOI；其它线已被屏蔽
-        if (irq == 7 || irq == 15) return;
-        break;
+    // IRQ7/IRQ15 伪中断：不发送 EOI；其它线已被屏蔽
+    if (irq == 7 || irq == 15) return;
+
+    irq_handler_t handler = irq_handlers[irq];
+    if (handler != NULL) {
+        handler(irq_handler_ctx[irq]);
     }
 
     pic_send_eoi(irq);
