@@ -17,7 +17,6 @@
 #define PIT_CHANNEL0      0x40
 #define PIT_CMD           0x43
 #define PIT_FREQ          1193182
-#define PIT_HZ            100
 
 #define PS2_DATA_PORT      0x60
 
@@ -27,15 +26,33 @@
 #define PIC_ICW4_8086     0x01
 
 // 计数（volatile：在中断上下文更新、主循环读取）
-static volatile uint64_t irq_ticks = 0;
+// jiffies 为全局符号：IRQ0 每 tick 递增，是 tick 计数的唯一来源
+volatile uint64_t jiffies = 0;
 static volatile uint64_t irq_keyboard_irqs = 0;
 
 uint64_t irq_get_ticks(void) {
-    return irq_ticks;
+    return jiffies;
 }
 
 uint64_t irq_get_keyboard_irqs(void) {
     return irq_keyboard_irqs;
+}
+
+// ============ 基于 tick 的最小统计与延时 ============
+uint64_t tick_uptime_ms(void) {
+    return (jiffies * 1000) / HZ;
+}
+
+void tick_sleep_ms(uint64_t ms) {
+    // ms * HZ / 1000 向上取整，保证不短于请求的毫秒数
+    uint64_t ticks = (ms * HZ + 999) / 1000;
+    if (ticks == 0) {
+        return;
+    }
+    uint64_t start = jiffies;
+    while (jiffies - start < ticks) {
+        __asm__ volatile ("pause");
+    }
 }
 
 // ============ 通用 IRQ 注册表（索引为 IRQ 线号 = vector - IRQ_BASE_VECTOR） ============
@@ -103,7 +120,7 @@ static void pic_send_eoi(uint8_t irq) {
 
 // 让 IRQ0 以固定频率触发（cpu_freq_init() 已完成校准，sleep() 用 TSC 不受影响）
 static void pit_init(void) {
-    uint16_t divisor = (uint16_t)(PIT_FREQ / PIT_HZ);
+    uint16_t divisor = (uint16_t)(PIT_FREQ / HZ);
     outb(PIT_CMD, 0x36);   // 通道 0、先低后高、模式 3(方波)、二进制
     outb(PIT_CHANNEL0, (uint8_t)(divisor & 0xFF));
     outb(PIT_CHANNEL0, (uint8_t)(divisor >> 8));
@@ -119,7 +136,7 @@ void irq_init(void) {
     // 注册内置 handler，保留原 IRQ0(timer)/IRQ1(keyboard) 行为；
     // ctx 直接复用现有计数变量，不新增状态
     (void)irq_register((uint8_t)IRQ0_TIMER_VECTOR, irq_timer_handler,
-                       (void *)&irq_ticks);
+                       (void *)&jiffies);
     (void)irq_register((uint8_t)IRQ1_KEYBOARD_VECTOR, irq_keyboard_handler,
                        (void *)&irq_keyboard_irqs);
 
