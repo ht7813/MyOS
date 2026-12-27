@@ -95,13 +95,9 @@ void irq_dispatch(uint64_t vector) {
 
     switch (irq) {
     case IRQ_TIMER:
+        // IRQ 上下文不打印，只累计计数（用 irq_get_ticks() 查询）：
+        // printk/终端输出与 shell 主循环共用 cursor/framebuffer，不能在中断里交错输出
         irq_ticks++;
-        // 每秒打印一次，便于观察 tick 与键盘中断计数
-        if ((irq_ticks % PIT_HZ) == 0) {
-            printk_level(LOGLEVEL_DEBUG, "IRQ0 tick=%lu kbd_irq=%lu\n",
-                         (unsigned long)irq_ticks,
-                         (unsigned long)irq_keyboard_irqs);
-        }
         break;
     case IRQ_KEYBOARD: {
         uint8_t scancode = inb(PS2_DATA_PORT);

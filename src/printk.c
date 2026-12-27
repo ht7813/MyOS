@@ -3,6 +3,7 @@
 #include "uart/uart.h"
 #include "text_terminal.h"
 #include "stdlib.h"
+#include "io.h"
 #include "cpu_freq.h"
 #include "kernel.h"
 #include <autoconf.h>
@@ -66,7 +67,10 @@ int vprintk(const char *fmt, va_list args) {
     int ret;
     ret = vsnprintf(buf, sizeof(buf), fmt, args);
     if (ret > 0) {
+        // 整条消息原子输出：避免 IRQ/异常上下文的 printk 与 shell 输出交错
+        uint64_t flags = irq_save();
         printk_puts(buf);
+        irq_restore(flags);
     }
     return ret;
 }
@@ -122,12 +126,15 @@ int printk_level(int level, const char *fmt, ...) {
     va_end(args);
     
     if (ret > 0) {
+        // 与 vprintk 一致：UART 与终端输出同处一个临界区
+        uint64_t flags = irq_save();
         // 输出到 COM1
         printk_puts(buf);
         // 确保换行
         if (buf[offset + ret - 1] != '\n') {
             printk_putc('\n');
         }
+        irq_restore(flags);
     }
     
     return offset + ret;

@@ -2,6 +2,7 @@
 #include "text_terminal.h"
 #include "gop_text.h"
 #include "stdlib.h"
+#include "io.h"
 #include "alloc.h"
 
 // 静态终端实例（全局）
@@ -140,14 +141,17 @@ void term_putchar(TextTerminal *term, char c) {
 // 打印字符串
 void term_print(TextTerminal *term, const char *str) {
     if (!term || !str) return;
-    
+
+    // 整串原子输出：cursor_x/y 与 framebuffer 不与 IRQ 上下文交错
+    uint64_t flags = irq_save();
     while (*str) {
         term_putchar(term, *str);
         str++;
     }
-    
+
     // 更新光标
     term_update_cursor(term, 0);
+    irq_restore(flags);
 }
 
 // 带颜色打印

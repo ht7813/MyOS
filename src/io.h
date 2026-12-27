@@ -67,3 +67,28 @@ static inline void outl(uint16_t port, uint32_t val) {
 static inline void io_wait(void) {
     outb(0x80, 0);
 }
+
+// ============ 极简中断开关（保护 printk / 终端输出） ============
+// 保存 RFLAGS 后关中断；irq_restore 恢复 IF 等标志（可嵌套、IRQ 上下文安全）
+static inline uint64_t irq_save(void) {
+    uint64_t flags;
+    __asm__ volatile (
+        "pushfq\n\t"
+        "cli\n\t"
+        "popq %0"
+        : "=r"(flags)
+        :
+        : "memory"
+    );
+    return flags;
+}
+
+static inline void irq_restore(uint64_t flags) {
+    __asm__ volatile (
+        "pushq %0\n\t"
+        "popfq"
+        :
+        : "r"(flags)
+        : "memory"
+    );
+}
