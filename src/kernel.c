@@ -17,6 +17,7 @@
 #include "acpi.h"
 #include "gdt.h"
 #include "idt.h"
+#include "irq.h"
 
 const char* get_kernel_version(void) {
 #ifdef KVERSION
@@ -147,7 +148,9 @@ void kernel_main(KernelBootInfo* boot_info) {
 #endif
     printk_level(LOGLEVEL_DEBUG, "Your cpu freq: %lu", get_cpu_freq());
 
-    __asm__ volatile ("cli");
+    // 所有初始化（含 printk/PS2/PIC）完成后才开中断
+    irq_init();
+    __asm__ volatile ("sti");
     #ifdef CONFIG_SHELL
     shell_main(&sctx);
     #else

@@ -46,6 +46,7 @@ void reboot(void) {
 }
 
 void halt(void) {
+    __asm__ volatile("cli");
     printk("System halted.\n");
     while (1)
     {

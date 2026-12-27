@@ -82,6 +82,7 @@ obj-m :=
 obj-y := $(OUT)src/kernel.o $(OUT)src/stdlib.o $(OUT)src/printk.o $(OUT)src/panic.o $(OUT)src/alloc.o \
 		$(OUT)src/cpu_freq.o $(OUT)src/vm_detect.o $(OUT)src/reboot.o 
 obj-y += $(OUT)src/gdt.o $(OUT)src/gdt_load.o $(OUT)src/idt.o $(OUT)src/idt_stubs.o
+obj-y += $(OUT)src/irq.o $(OUT)src/irq_stubs.o
 
 # Run with "make V=1" to see the actual compile commands
 ifdef V

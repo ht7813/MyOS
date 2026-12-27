@@ -148,15 +148,62 @@ int ps2_init(void) {
     return 0;
 }
 
-// 轮询读取键盘
+// ============ 键盘中断环形缓冲（IRQ1 生产，shell/轮询消费） ============
+#define PS2_BUFFER_SIZE 128
+static volatile uint8_t ps2_keybuf[PS2_BUFFER_SIZE];
+static volatile unsigned int ps2_head = 0;
+static volatile unsigned int ps2_tail = 0;
+
+// 由 irq_dispatch(IRQ1) 在中断上下文调用
+void ps2_irq_put_scancode(uint8_t scancode) {
+    unsigned int next = (ps2_head + 1) % PS2_BUFFER_SIZE;
+    if (next == ps2_tail) {
+        return;   // 缓冲区满：丢弃，不阻塞中断上下文
+    }
+    ps2_keybuf[ps2_head] = scancode;
+    ps2_head = next;
+}
+
+static int ps2_buffer_has_key(void) {
+    return ps2_head != ps2_tail;
+}
+
+static uint8_t ps2_buffer_read(void) {
+    if (ps2_head == ps2_tail) {
+        return 0;
+    }
+    uint8_t scancode = ps2_keybuf[ps2_tail];
+    ps2_tail = (ps2_tail + 1) % PS2_BUFFER_SIZE;
+    return scancode;
+}
+
+// 使能控制器第一端口中断（config bit0），IRQ1 才会送到 PIC
+void ps2_enable_keyboard_irq(void) {
+    ps2_write_command(PS2_CMD_READ_CONFIG);
+    uint8_t config = ps2_read_data();
+    config |= 0x01;    // First port interrupt enable
+    config &= ~0x10;   // 确保第一端口时钟未被禁止
+    ps2_write_command(PS2_CMD_WRITE_CONFIG);
+    ps2_write_data(config);
+    io_wait();
+    printk_level(LOGLEVEL_DEBUG, "PS/2 keyboard IRQ enabled\n");
+}
+
+// 读键优先取中断缓冲；无中断（或缓冲已空）时退回原来的端口轮询兜底
 uint8_t ps2_poll_read(void) {
-    if (!ps2_poll_has_key()) {
+    if (ps2_buffer_has_key()) {
+        return ps2_buffer_read();
+    }
+    if (!(inb(PS2_STATUS_PORT) & PS2_STATUS_OUTPUT_FULL)) {
         return 0;
     }
     return inb(PS2_DATA_PORT);
 }
 
 int ps2_poll_has_key(void) {
+    if (ps2_buffer_has_key()) {
+        return 1;
+    }
     return (inb(PS2_STATUS_PORT) & PS2_STATUS_OUTPUT_FULL);
 }
 
