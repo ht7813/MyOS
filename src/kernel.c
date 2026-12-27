@@ -250,7 +250,9 @@ void draw_ui(KernelBootInfo* info) {
     // 虚拟机信息
     printk_init_textterm(NULL);
     vm_type_t vm = detect_vm_type(); // Will use printk
+#ifdef CONFIG_TEXT_TERM_SUPPORT
     printk_init_textterm(term);
+#endif
     const char* vm_name = vm_type_to_string(vm);
     char vm_str[64];
     snprintf(vm_str, 64, "Running on: %s", vm_name);
