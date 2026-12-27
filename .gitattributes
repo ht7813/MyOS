@@ -1,0 +1,20 @@
+* text=auto eol=lf
+
+# C / headers / asm / scripts
+*.c     text diff=cpp
+*.h     text diff=cpp
+*.S     text diff=asm
+*.s     text diff=asm
+*.ld    text
+*.sh    text eol=lf
+Makefile text eol=lf
+*.mk    text eol=lf
+*.py    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.kconfig text eol=lf
+Kconfig text eol=lf
+
+*.S linguist-language=Assembly
+*.ld linguist-language=LinkerScript
